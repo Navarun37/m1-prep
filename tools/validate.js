@@ -1,0 +1,136 @@
+// ตรวจโครงสร้างคลังข้อสอบและสรุปเนื้อหา: node tools/validate.js
+// ✗ = ต้องแก้ (exit 1)   ! = ควรดู (ไม่ทำให้ล้ม)
+const fs = require("fs"), path = require("path"), vm = require("vm");
+const root = path.join(__dirname, "..");
+const dir = path.join(root, "data");
+const SUBJECTS = ["thai", "math", "sci", "eng", "soc"]; // ต้องตรงกับ SUBJECTS ใน app.js
+
+let errors = 0, warnings = 0;
+const err = (m) => { console.error("✗ " + m); errors++; };
+const warn = (m) => { console.warn("! " + m); warnings++; };
+
+// ---------- 1) ไฟล์ที่ index.html โหลด ----------
+const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const listed = [...indexHtml.matchAll(/<script[^>]+src="data\/([^"]+\.js)"/g)].map((m) => m[1]);
+const onDisk = fs.readdirSync(dir).filter((f) => f.endsWith(".js")).sort();
+listed.filter((f) => !onDisk.includes(f)).forEach((f) => warn(`index.html โหลด data/${f} แต่ยังไม่มีไฟล์ (เว็บจะข้ามไป ไม่พัง)`));
+onDisk.filter((f) => !listed.includes(f)).forEach((f) => err(`data/${f} มีอยู่แต่ index.html ไม่ได้โหลด — เพิ่ม <script src="data/${f}">`));
+
+// ---------- 2) แต่ละไฟล์ต้องโหลดได้ด้วยตัวเอง (ถ้าไฟล์อื่น 404 ก็ต้องไม่พัง) ----------
+for (const f of onDisk) {
+  const ctx = { window: {} }; vm.createContext(ctx);
+  try {
+    vm.runInContext(fs.readFileSync(path.join(dir, f), "utf8"), ctx, { filename: f });
+    const extra = Object.keys(ctx).filter((k) => k !== "window");
+    if (extra.length) warn(`${f}: สร้างตัวแปร global เพิ่ม (${extra.join(", ")}) — ห่อด้วย window.BANK / window.NOTES เท่านั้น`);
+    const wkeys = Object.keys(ctx.window).filter((k) => k !== "BANK" && k !== "NOTES");
+    if (wkeys.length) warn(`${f}: แตะ window.${wkeys.join(", window.")} — ควรใช้แค่ window.BANK / window.NOTES`);
+  } catch (e) { err(`${f}: โหลดไม่ได้ — ${e.message} (ไฟล์ต้องขึ้นต้นด้วย window.BANK = window.BANK || {}; หรือ window.NOTES = window.NOTES || {};)`); }
+}
+
+// ---------- 3) โหลดทั้งหมดตามลำดับใน index.html ----------
+const ctx = { window: {} }; vm.createContext(ctx);
+for (const f of [...listed.filter((f) => onDisk.includes(f)), ...onDisk.filter((f) => !listed.includes(f))]) {
+  try { vm.runInContext(fs.readFileSync(path.join(dir, f), "utf8"), ctx, { filename: f }); } catch { /* รายงานแล้วข้างบน */ }
+}
+const BANK = ctx.window.BANK || {}, NOTES = ctx.window.NOTES || {};
+
+// ---------- ตรวจ HTML ที่ฝังในโจทย์/ตัวเลือก/เฉลย/สรุป ----------
+const VOID = new Set(["br", "img", "hr", "col", "wbr", "source"]);
+const OPTIONAL_CLOSE = new Set(["p", "li", "td", "th", "tr", "dt", "dd", "thead", "tbody", "tfoot", "colgroup", "caption", "rt"]);
+const HTML_TAGS = "b i u s em strong small mark sup sub span div p br hr code pre q abbr ruby rt blockquote " +
+  "table thead tbody tfoot tr th td caption colgroup col ul ol li dl dt dd h3 h4 h5 figure figcaption img";
+const SVG_TAGS = "svg g path line rect circle ellipse polygon polyline text tspan defs marker use title desc " +
+  "lineargradient radialgradient stop pattern clippath mask symbol textpath";
+const ALLOWED = new Set(`${HTML_TAGS} ${SVG_TAGS}`.split(/\s+/));
+const FORBIDDEN = new Set(["script", "style", "iframe", "object", "embed", "link", "meta", "form", "input", "button", "a", "base"]);
+
+function checkHtml(at, html, { inChoice = false } = {}) {
+  if (typeof html !== "string") return;
+  if (/\son[a-z]+\s*=/i.test(html)) err(`${at}: ห้ามใช้ attribute on...= (เช่น onclick)`);
+  if (/javascript:/i.test(html)) err(`${at}: ห้ามใช้ javascript:`);
+  if (/\s(?:src|href)\s*=\s*["']?(?:https?:)?\/\//i.test(html)) warn(`${at}: ใช้ไฟล์จากเว็บอื่น — ออฟไลน์จะไม่ขึ้น ควรฝัง SVG ในตัว`);
+  const stack = [];
+  const re = /<(\/?)([a-zA-Z][\w-]*)\b([^<>]*)>/g;
+  const tagStarts = new Set();
+  let m;
+  while ((m = re.exec(html))) {
+    const [, close, rawName, attrs] = m;
+    const name = rawName.toLowerCase();
+    tagStarts.add(m.index);
+    if (FORBIDDEN.has(name)) { if (!close) err(`${at}: ห้ามใช้แท็ก <${name}>${inChoice && (name === "a" || name === "button") ? " (ตัวเลือกเป็นปุ่มอยู่แล้ว)" : ""}`); continue; }
+    if (!ALLOWED.has(name)) { if (!close) err(`${at}: ไม่รู้จักแท็ก <${rawName}> — ถ้าหมายถึงเครื่องหมาย "น้อยกว่า" ให้เขียน &lt; แทน <`); continue; }
+    if (name === "svg" && !close && !/\bviewBox\s*=/.test(attrs)) err(`${at}: <svg> ต้องมี viewBox เพื่อให้ย่อขนาดตามจอมือถือได้`);
+    if (close) {
+      const i = stack.lastIndexOf(name);
+      if (i < 0) { err(`${at}: มี </${name}> เกินมา`); continue; }
+      const dropped = stack.splice(i);
+      dropped.slice(1).forEach((t) => { if (!OPTIONAL_CLOSE.has(t)) err(`${at}: <${t}> ไม่ได้ปิด (ก่อน </${name}>)`); });
+    } else if (!VOID.has(name) && !/\/\s*$/.test(attrs)) stack.push(name);
+  }
+  stack.forEach((t) => { if (!OPTIONAL_CLOSE.has(t)) err(`${at}: <${t}> ไม่ได้ปิด`); });
+  // "<" ที่ตามด้วยตัวอักษรแต่ไม่ใช่แท็กที่สมบูรณ์ เช่น "a<b แล้ว" เบราว์เซอร์จะกินข้อความหายไป
+  for (const x of html.matchAll(/<\/?[a-zA-Z]/g)) {
+    if (!tagStarts.has(x.index)) err(`${at}: พบ "${html.slice(x.index, x.index + 12)}…" — ถ้าหมายถึงเครื่องหมายน้อยกว่า ให้เขียน &lt; แทน <`);
+  }
+}
+
+// ---------- 4) คลังข้อสอบ ----------
+const ids = new Map();
+for (const [sid, b] of Object.entries(BANK)) {
+  if (!SUBJECTS.includes(sid)) err(`BANK.${sid}: ไม่ใช่วิชาที่เว็บรู้จัก (${SUBJECTS.join(", ")}) — จะไม่แสดง`);
+  if (!b || !b.name || !Array.isArray(b.questions)) { err(`${sid}: ต้องมี name และ questions`); continue; }
+  const dist = [0, 0, 0, 0];
+  const texts = new Map();
+  b.questions.forEach((q, i) => {
+    const at = `${sid}[${i}] ${(q && q.id) || "?"}`;
+    if (!q || typeof q !== "object") { err(`${at}: ไม่ใช่ object`); return; }
+    if (!q.id || typeof q.id !== "string") err(`${at}: ไม่มี id (ต้องเป็น string)`);
+    else if (ids.has(q.id)) err(`${at}: id ซ้ำกับ ${ids.get(q.id)} (id ต้องไม่ซ้ำกันทุกวิชา เพราะใช้เก็บคะแนนและข้อที่ผิด)`);
+    else { ids.set(q.id, sid); if (/\s/.test(q.id)) warn(`${at}: id มีช่องว่าง`); }
+    if (!q.topic || typeof q.topic !== "string") err(`${at}: ไม่มี topic`);
+    else if (q.topic !== q.topic.trim()) err(`${at}: topic มีช่องว่างหัว/ท้าย "${q.topic}"`);
+    if (!(Number.isInteger(q.level) && q.level >= 1 && q.level <= 5)) err(`${at}: level ต้องเป็นจำนวนเต็ม 1–5`);
+    if (!q.q || typeof q.q !== "string") err(`${at}: ไม่มีคำถาม`);
+    else {
+      checkHtml(`${at} q`, q.q);
+      const key = q.q.replace(/\s+/g, " ").trim();
+      if (texts.has(key)) warn(`${at}: โจทย์ซ้ำกับ ${texts.get(key)}`); else texts.set(key, q.id);
+    }
+    if (!Array.isArray(q.choices) || q.choices.length !== 4) err(`${at}: ต้องมี 4 ตัวเลือก`);
+    else {
+      if (q.choices.some((c) => typeof c !== "string" || !c.trim())) err(`${at}: ตัวเลือกต้องเป็นข้อความที่ไม่ว่าง`);
+      else if (new Set(q.choices.map((c) => c.trim())).size !== 4) err(`${at}: ตัวเลือกซ้ำกัน`);
+      q.choices.forEach((c, j) => checkHtml(`${at} choices[${j}]`, c, { inChoice: true }));
+    }
+    if (!Number.isInteger(q.answer) || q.answer < 1 || q.answer > 4) err(`${at}: answer ต้องเป็น 1–4`);
+    else dist[q.answer - 1]++;
+    if (!q.explain || typeof q.explain !== "string") err(`${at}: ไม่มีคำอธิบาย`);
+    else checkHtml(`${at} explain`, q.explain);
+  });
+  if (!b.questions.length) warn(`${sid}: ยังไม่มีข้อสอบ`);
+  const topics = new Set(b.questions.map((q) => q && q.topic));
+  console.log(`${sid}: ${b.questions.length} ข้อ, ${topics.size} หัวข้อ, เฉลยข้อ 1–4 = ${dist.join("/")}`);
+}
+
+// ---------- 5) สรุปเนื้อหา ----------
+for (const [sid, list] of Object.entries(NOTES)) {
+  if (!SUBJECTS.includes(sid)) err(`NOTES.${sid}: ไม่ใช่วิชาที่เว็บรู้จัก`);
+  if (!Array.isArray(list)) { err(`NOTES.${sid}: ต้องเป็น array`); continue; }
+  const b = BANK[sid];
+  if (!b) warn(`NOTES.${sid}: ยังไม่มีคลังข้อสอบวิชานี้ ตรวจ topics ไม่ได้`);
+  const topics = new Set(b && Array.isArray(b.questions) ? b.questions.map((q) => q && q.topic) : []);
+  const nids = new Set();
+  for (const n of list) {
+    const at = `notes ${sid}/${(n && n.id) || "?"}`;
+    if (!n || !n.id || !n.title || !n.html) { err(`${at}: ต้องมี id title html`); continue; }
+    if (nids.has(n.id)) err(`${at}: id ซ้ำ`); nids.add(n.id);
+    if (!/^[\w-]+$/.test(String(n.id))) warn(`${at}: id ควรเป็น a-z 0-9 - _ เท่านั้น (ใช้ใน URL)`);
+    if (n.topics != null && !Array.isArray(n.topics)) err(`${at}: topics ต้องเป็น array`);
+    if (b) (n.topics || []).forEach((t) => { if (!topics.has(t)) err(`${at}: topic "${t}" ไม่ตรงกับ topic ใดในคลังข้อสอบ`); });
+    checkHtml(`${at} html`, n.html);
+  }
+}
+
+console.log(errors ? `\nพบปัญหา ${errors} จุด${warnings ? `, ข้อควรดู ${warnings} จุด` : ""}` : `\nผ่านทั้งหมด${warnings ? ` (ข้อควรดู ${warnings} จุด)` : ""}`);
+process.exit(errors ? 1 : 0);

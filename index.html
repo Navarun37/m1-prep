@@ -6,6 +6,9 @@
   <title>สมุดซ้อมสอบ ม.1</title>
   <meta name="description" content="ฝึกทำข้อสอบเข้า ม.1 ตรวจคำตอบทันที พร้อมเฉลยและสรุปเนื้อหา ใช้ได้ทั้งมือถือและคอมพิวเตอร์">
   <meta name="theme-color" content="#FAFCFF">
+  <meta name="color-scheme" content="light">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="apple-mobile-web-app-title" content="ซ้อมสอบ ม.1">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23FAFCFF'/><path d='M14 34l12 12 24-28' fill='none' stroke='%23D62839' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,13 +21,32 @@
     <a class="brand" href="#/">สมุดซ้อมสอบ <span class="brand-grade">ม.1</span></a>
     <nav class="subjects" aria-label="วิชา" id="subjects"></nav>
   </header>
-  <main id="app" class="paper" tabindex="-1"></main>
+  <main id="app" class="paper" tabindex="-1">
+    <noscript><p>เว็บนี้ต้องเปิด JavaScript ก่อนจึงจะใช้งานได้</p></noscript>
+  </main>
+  <p id="live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
   <footer class="foot">
     <p>โจทย์ในเว็บนี้แต่งขึ้นใหม่ตามแนวข้อสอบเข้า ม.1</p>
     <p>คะแนนและข้อที่ตอบผิดเก็บไว้ในเครื่องนี้เท่านั้น</p>
   </footer>
+  <script>
+    // จดไฟล์ข้อมูลที่โหลดไม่สำเร็จ (404 / syntax error) ให้ app.js แจ้งเด็กว่า "โหลดใหม่" แทนที่จะเงียบไป
+    window.M1_LOAD_ERRORS = [];
+    window.addEventListener("error", function (e) {
+      var t = e.target, src = t && t.tagName === "SCRIPT" ? t.src : e.filename;
+      if (src) window.M1_LOAD_ERRORS.push(String(src));
+    }, true);
+  </script>
   <script src="data/thai.js"></script>
   <script src="data/notes-thai.js"></script>
+  <script src="data/math.js"></script>
+  <script src="data/notes-math.js"></script>
+  <script src="data/sci.js"></script>
+  <script src="data/notes-sci.js"></script>
+  <script src="data/eng.js"></script>
+  <script src="data/notes-eng.js"></script>
+  <script src="data/soc.js"></script>
+  <script src="data/notes-soc.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
