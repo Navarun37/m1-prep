@@ -228,7 +228,7 @@
   function renderNav(active) {
     nav.innerHTML = SUBJECTS.map((s) =>
       `<a href="#/s/${s.id}"${s.id === active ? ' aria-current="page"' : ""}>${s.name}</a>`
-    ).join("");
+    ).join("") + `<a href="#/scores" class="tab-scores"${active === "scores" ? ' aria-current="page"' : ""}>ผลสอบ</a>`;
   }
 
   // ---------- หน้าแรกของวิชา ----------
@@ -306,6 +306,7 @@
         <span class="what">${exam.days === 0 ? "" : "วัน ก่อน"}${esc(exam.name)}
           <small>${exam.at.toLocaleDateString("th-TH", { day: "numeric", month: "long", year: "numeric" })}</small></span>
       </div>` : ""}
+      ${realScoreLine(sid)}
       ${storageNote}
       ${resumeHtml}
 
@@ -574,6 +575,242 @@
     `;
   }
 
+  // ---------- ผลสอบจริง (คะแนนที่เคยสอบ + กราฟรวม) ----------
+  const SKEY = "m1prep:scores:v1"; // ผลสอบที่บันทึกเองในเครื่องนี้ [{id,date,name,subject,score,full}]
+  const SERIES = { thai: "#257de0", math: "#f47230", sci: "#00b894", eng: "#f2a600", soc: "#ee7fac" };
+  const FULL = { thai: 50, math: 120, sci: 120, eng: 60, soc: 50 };
+  const isDate = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const parseDate = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const shortDate = (s) => parseDate(s).toLocaleDateString("th-TH", { day: "numeric", month: "short" });
+  const longDate = (s) => parseDate(s).toLocaleDateString("th-TH", { day: "numeric", month: "long", year: "numeric" });
+  const validRes = (r) => isObj(r) && Number.isFinite(+r.score) && +r.full > 0 && +r.score >= 0 && +r.score <= +r.full;
+  const pctOf = (r) => (+r.score / +r.full) * 100;
+  const fmtPct = (p) => `${Math.round(p)}%`;
+
+  function localScores() {
+    const a = readJSON(SKEY);
+    return Array.isArray(a) ? a.filter((r) => isObj(r) && typeof r.id === "string" && isDate(r.date) &&
+      SUBJECT_IDS.has(r.subject) && validRes(r)) : [];
+  }
+  function allExams() {
+    const base = (Array.isArray(window.SCORES) ? window.SCORES : [])
+      .filter((e) => isObj(e) && isDate(e.date) && isObj(e.results))
+      .map((e) => {
+        const results = {};
+        for (const sid of SUBJECT_IDS) if (hasOwn(e.results, sid) && validRes(e.results[sid])) results[sid] = e.results[sid];
+        return { id: String(e.id || e.date), date: e.date, name: String(e.name || "สอบ"), place: e.place ? String(e.place) : "",
+          results, weak: isObj(e.weak) ? e.weak : null, local: false };
+      });
+    const groups = new Map();
+    localScores().forEach((r) => {
+      const name = String(r.name || "สอบเอง").slice(0, 60);
+      const k = `${r.date}|${name}`;
+      if (!groups.has(k)) groups.set(k, { id: `local:${k}`, date: r.date, name, place: "บันทึกในเครื่องนี้", results: {}, ids: [], weak: null, local: true });
+      const g = groups.get(k);
+      g.results[r.subject] = { score: +r.score, full: +r.full };
+      g.ids.push(r.id);
+    });
+    return [...base, ...groups.values()].filter((e) => Object.keys(e.results).length)
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.local ? 1 : 0) - (b.local ? 1 : 0));
+  }
+  // คะแนนแต่ละวิชาเรียงตามเวลา [{exam, r, p}]
+  function seriesOf(exams, sid) {
+    return exams.map((e, i) => (e.results[sid] ? { i, exam: e, r: e.results[sid], p: pctOf(e.results[sid]) } : null)).filter(Boolean);
+  }
+  function deltaText(d) {
+    const n = Math.round(d);
+    if (n > 0) return `<span class="up">+${n}</span>`;
+    if (n < 0) return `<span class="down">${n}</span>`;
+    return `<span class="same">เท่าเดิม</span>`;
+  }
+
+  // หน้าแรกของวิชา: ผลสอบจริงล่าสุดของวิชานี้
+  function realScoreLine(sid) {
+    const s = seriesOf(allExams(), sid);
+    if (!s.length) return "";
+    const last = s[s.length - 1], prev = s[s.length - 2];
+    return `<p class="realscore">ผลสอบจริงล่าสุด <b>${last.r.score}/${last.r.full}</b> (${fmtPct(last.p)})
+      ${prev ? `เทียบครั้งก่อน ${deltaText(last.p - prev.p)} ${Math.round(last.p - prev.p) ? "จุด" : ""}` : ""}
+      <a href="#/scores">ดูกราฟผลสอบ</a></p>`;
+  }
+
+  function viewScores() {
+    renderNav("scores");
+    const exams = allExams();
+    const subs = SUBJECTS.filter((s) => seriesOf(exams, s.id).length);
+    const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+
+    const compareRows = subs.map((s) => {
+      const ser = seriesOf(exams, s.id);
+      const first = ser[0], last = ser[ser.length - 1];
+      const cell = (pt) => `<span class="cmp-pt"><b>${fmtPct(pt.p)}</b> <small>${pt.r.score}/${pt.r.full}, ${shortDate(pt.exam.date)}</small></span>`;
+      return `<li>
+        <span class="cmp-name"><span class="sw" style="background:${SERIES[s.id]}"></span>${esc(s.name)}</span>
+        <span class="cmp-vals">${cell(first)}${ser.length > 1 ? `<span class="cmp-arrow" aria-label="เป็น">→</span>${cell(last)}` : ""}</span>
+        <span class="cmp-delta">${ser.length > 1 ? `${deltaText(last.p - first.p)}${Math.round(last.p - first.p) ? " จุด" : ""}` : `<span class="same">สอบครั้งเดียว</span>`}</span>
+      </li>`;
+    }).join("");
+
+    const examList = exams.slice().reverse().map((e) => `
+      <li>
+        <div class="exam-head"><b>${esc(e.name)}</b> <span>${longDate(e.date)}${e.place ? `, ${esc(e.place)}` : ""}</span>
+          ${e.local ? `<button type="button" class="linkbtn" data-act="del-score" data-ids="${esc(e.ids.join(","))}">ลบ</button>` : ""}</div>
+        <ul class="exam-res">${SUBJECTS.filter((s) => e.results[s.id]).map((s) => {
+          const r = e.results[s.id];
+          return `<li><span class="sw" style="background:${SERIES[s.id]}"></span>${esc(s.name)} <b>${r.score}/${r.full}</b> (${fmtPct(pctOf(r))})${r.rank ? `, เปอร์เซ็นไทล์ ${r.rank}` : ""}${r.note ? `<small>${esc(r.note)}</small>` : ""}</li>`;
+        }).join("")}</ul>
+      </li>`).join("");
+
+    const weakFrom = exams.slice().reverse().find((e) => e.weak);
+    const weakHtml = weakFrom ? SUBJECTS.filter((s) => Array.isArray(weakFrom.weak[s.id]) && weakFrom.weak[s.id].length).map((s) => {
+      const b = bank(s.id);
+      const items = weakFrom.weak[s.id].filter(isObj).map((w) => {
+        const topics = (Array.isArray(w.topics) ? w.topics : []).filter((t) => b && b.questions.some((q) => q.topic === t));
+        return `<li><span class="weak-label">${esc(w.label)}${Number.isFinite(w.got) && Number.isFinite(w.of) ? ` <small>ถูก ${w.got}/${w.of}</small>` : ""}</span>
+          ${topics.length ? `<span class="weak-go">${topics.map((t) => `<a href="#/quiz/${s.id}/topic/${enc(t)}">ฝึก ${esc(t)}</a>`).join("")}</span>` : ""}</li>`;
+      }).join("");
+      return `<h3><span class="sw" style="background:${SERIES[s.id]}"></span>${esc(s.name)}</h3><ul class="weak">${items}</ul>`;
+    }).join("") : "";
+
+    app.innerHTML = `
+      <h1>ผลสอบจริง</h1>
+      <p class="lede">คะแนนจากสนามสอบจริง เทียบกันเป็นเปอร์เซ็นต์ เพราะแต่ละวิชาคะแนนเต็มไม่เท่ากัน</p>
+      ${exams.length ? `
+      <figure class="chart-fig">
+        <figcaption>คะแนนแต่ละวิชา (% ของคะแนนเต็ม)</figcaption>
+        <ul class="legend">${subs.map((s) => `<li><span class="sw" style="background:${SERIES[s.id]}"></span>${esc(s.name)}</li>`).join("")}</ul>
+        <div class="chart" id="chart"></div>
+        <div class="tip-box" id="chart-tip" hidden></div>
+      </figure>
+
+      <h2>ครั้งแรกกับครั้งล่าสุด</h2>
+      <ul class="compare">${compareRows}</ul>
+
+      ${weakHtml ? `<h2>หัวข้อที่ควรฝึกก่อน</h2>
+        <p class="lede">จาก${esc(weakFrom.name)} (${shortDate(weakFrom.date)}) หัวข้อที่ทำได้น้อย กดเพื่อฝึกหัวข้อนั้น</p>
+        <div class="weak-wrap">${weakHtml}</div>` : ""}
+
+      <h2>ประวัติการสอบ</h2>
+      <ul class="exams">${examList}</ul>` : `<p class="empty">ยังไม่มีผลสอบ กรอกผลสอบครั้งแรกด้านล่างได้เลย</p>`}
+
+      <h2>เพิ่มผลสอบใหม่</h2>
+      <p class="lede">บันทึกไว้ในเครื่องนี้ กราฟจะอัปเดตทันที</p>
+      <form class="score-form" novalidate>
+        <label>วันที่สอบ<input type="date" name="date" value="${today}" max="${today}" required></label>
+        <label>ชื่อการสอบ<input type="text" name="name" maxlength="60" placeholder="เช่น สอบเข้า สามเสน" value="สอบเอง"></label>
+        <label>วิชา<select name="subject">${SUBJECTS.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select></label>
+        <div class="row2">
+          <label>ได้คะแนน<input type="number" name="score" inputmode="decimal" min="0" step="any" required></label>
+          <label>คะแนนเต็ม<input type="number" name="full" inputmode="decimal" min="1" step="any" value="${FULL.thai}" required></label>
+        </div>
+        <p class="form-msg" role="status"></p>
+        <button class="btn" type="submit">บันทึกผลสอบ</button>
+      </form>
+    `;
+    drawScoreChart(exams, subs);
+  }
+
+  function drawScoreChart(exams, subs) {
+    const host = document.getElementById("chart");
+    const tip = document.getElementById("chart-tip");
+    if (!host || !exams.length) return;
+    const W = Math.max(280, Math.round(host.clientWidth || 320));
+    const H = W < 480 ? 240 : 280;
+    const m = { t: 14, r: 18, b: 34, l: 40 };
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const n = exams.length;
+    const x = (i) => m.l + (n === 1 ? iw / 2 : (iw * i) / (n - 1));
+    const y = (p) => m.t + ih - (ih * clamp(p, 0, 100)) / 100;
+    const grid = [0, 25, 50, 75, 100].map((p) =>
+      `<line x1="${m.l}" x2="${W - m.r}" y1="${y(p)}" y2="${y(p)}" class="g${p === 0 ? " base" : ""}"/>
+       <text x="${m.l - 8}" y="${y(p) + 4}" class="ax" text-anchor="end">${p}%</text>`).join("");
+    // ป้ายวันที่: ถ้าแคบมากให้แสดงเฉพาะบางจุด
+    const every = Math.max(1, Math.ceil(n / Math.floor(iw / 64)));
+    const xl = exams.map((e, i) => (i % every === 0 || i === n - 1)
+      ? `<text x="${x(i)}" y="${H - 10}" class="ax" text-anchor="${n > 1 && i === 0 ? "start" : n > 1 && i === n - 1 ? "end" : "middle"}">${esc(shortDate(e.date))}</text>` : "").join("");
+    const lines = subs.map((s) => {
+      const ser = seriesOf(exams, s.id);
+      const d = ser.map((pt, k) => `${k ? "L" : "M"}${x(pt.i).toFixed(1)},${y(pt.p).toFixed(1)}`).join(" ");
+      return `<g aria-hidden="true">
+        ${ser.length > 1 ? `<path d="${d}" fill="none" stroke="${SERIES[s.id]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : ""}
+        ${ser.map((pt) => `<circle cx="${x(pt.i)}" cy="${y(pt.p)}" r="5" fill="${SERIES[s.id]}" stroke="#fff" stroke-width="2"/>`).join("")}
+      </g>`;
+    }).join("");
+    const label = `กราฟคะแนนผลสอบจริง ${n} ครั้ง: ` + subs.map((s) =>
+      `${s.name} ${seriesOf(exams, s.id).map((pt) => `${shortDate(pt.exam.date)} ${fmtPct(pt.p)}`).join(" → ")}`).join("; ");
+    host.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
+      ${grid}${xl}
+      <line id="xh" class="xh" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" visibility="hidden"/>
+      ${lines}
+      <rect class="hit" x="${m.l - 12}" y="${m.t}" width="${iw + 24}" height="${ih}" fill="transparent"/>
+    </svg>`;
+
+    const svg = host.querySelector("svg");
+    const xh = host.querySelector("#xh");
+    const show = (clientX) => {
+      const box = svg.getBoundingClientRect();
+      const px = clientX - box.left;
+      let i = 0, best = Infinity;
+      for (let k = 0; k < n; k++) { const dd = Math.abs(x(k) - px); if (dd < best) { best = dd; i = k; } }
+      const e = exams[i];
+      xh.setAttribute("x1", x(i)); xh.setAttribute("x2", x(i)); xh.setAttribute("visibility", "visible");
+      tip.innerHTML = `<b>${esc(e.name)}</b><span class="tip-date">${longDate(e.date)}</span>
+        <ul>${SUBJECTS.filter((s) => e.results[s.id]).map((s) => {
+          const r = e.results[s.id];
+          return `<li><span class="sw" style="background:${SERIES[s.id]}"></span>${esc(s.name)} <b>${fmtPct(pctOf(r))}</b> <small>${r.score}/${r.full}</small></li>`;
+        }).join("")}</ul>`;
+      tip.hidden = false;
+      const fig = host.parentElement.getBoundingClientRect();
+      const tw = tip.offsetWidth;
+      let left = box.left - fig.left + x(i) + 12;
+      if (left + tw > fig.width) left = box.left - fig.left + x(i) - tw - 12;
+      tip.style.left = `${Math.max(0, left)}px`;
+      tip.style.top = `${box.top - fig.top + m.t}px`;
+    };
+    const hide = () => { tip.hidden = true; xh.setAttribute("visibility", "hidden"); };
+    svg.addEventListener("pointermove", (ev) => show(ev.clientX));
+    svg.addEventListener("pointerdown", (ev) => show(ev.clientX));
+    svg.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse") hide(); });
+  }
+
+  let resizeT = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => {
+      if (!/^#\/scores/.test(location.hash)) return;
+      const exams = allExams();
+      drawScoreChart(exams, SUBJECTS.filter((s) => seriesOf(exams, s.id).length));
+    }, 150);
+  });
+
+  app.addEventListener("change", (ev) => {
+    const f = ev.target.form;
+    if (f && f.classList.contains("score-form") && ev.target.name === "subject") f.full.value = FULL[ev.target.value] || "";
+  });
+  app.addEventListener("submit", (ev) => {
+    const f = ev.target;
+    if (!f.classList || !f.classList.contains("score-form")) return;
+    ev.preventDefault();
+    const msg = f.querySelector(".form-msg");
+    const date = f.date.value, subject = f.subject.value;
+    const score = Number(f.score.value), full = Number(f.full.value);
+    const name = (f.name.value || "").trim() || "สอบเอง";
+    let err = "";
+    if (!isDate(date)) err = "เลือกวันที่สอบก่อน";
+    else if (!SUBJECT_IDS.has(subject)) err = "เลือกวิชาก่อน";
+    else if (!(full > 0)) err = "คะแนนเต็มต้องมากกว่า 0";
+    else if (f.score.value === "" || !(score >= 0)) err = "กรอกคะแนนที่ได้";
+    else if (score > full) err = "คะแนนที่ได้มากกว่าคะแนนเต็ม ลองตรวจตัวเลขอีกครั้ง";
+    if (err) { msg.textContent = err; msg.className = "form-msg bad"; return; }
+    const list = localScores();
+    list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date, name: name.slice(0, 60), subject, score, full });
+    writeJSON(SKEY, list);
+    viewScores();
+    const m2 = app.querySelector(".form-msg");
+    if (m2) { m2.textContent = `บันทึก${subjName(subject)} ${score}/${full} แล้ว`; m2.className = "form-msg ok"; }
+    announce(`บันทึกผลสอบ${subjName(subject)}แล้ว`);
+  });
+
   // ---------- เส้นทาง ----------
   function route() {
     clearInterval(tick);
@@ -591,6 +828,7 @@
       } else if (a === "restart") restart(b);
       else if (a === "result") viewResult();
       else if (a === "notes") viewNote(b, c);
+      else if (a === "scores") viewScores();
       else viewHome(a === "s" && b ? b : defaultSubject());
     } catch (e) {
       console.error(e);
@@ -608,6 +846,14 @@
     const el = ev.target.closest("button, a");
     if (!el || !app.contains(el)) return;
     if (el.dataset.act === "reload") { location.reload(); return; }
+    if (el.dataset.act === "del-score") {
+      const ids = new Set((el.dataset.ids || "").split(","));
+      if (!confirm("ลบผลสอบนี้ออกจากเครื่องนี้ไหม")) return;
+      writeJSON(SKEY, localScores().filter((r) => !ids.has(r.id)));
+      viewScores();
+      announce("ลบผลสอบแล้ว");
+      return;
+    }
     if (!quiz || quiz.done || !onQuizRoute()) return;
     if (!el.matches(".choice, [data-go], [data-act]")) return;
     // กันแตะสองครั้งติด: แตะครั้งที่สองจะไปโดนปุ่มของข้อถัดไปที่เพิ่งขึ้นมา

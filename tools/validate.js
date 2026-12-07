@@ -11,7 +11,7 @@ const warn = (m) => { console.warn("! " + m); warnings++; };
 
 // ---------- 1) ไฟล์ที่ index.html โหลด ----------
 const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
-const listed = [...indexHtml.matchAll(/<script[^>]+src="data\/([^"]+\.js)"/g)].map((m) => m[1]);
+const listed = [...indexHtml.matchAll(/<script[^>]+src="data\/([^"?]+\.js)(?:\?[^"]*)?"/g)].map((m) => m[1]);
 const onDisk = fs.readdirSync(dir).filter((f) => f.endsWith(".js")).sort();
 listed.filter((f) => !onDisk.includes(f)).forEach((f) => warn(`index.html โหลด data/${f} แต่ยังไม่มีไฟล์ (เว็บจะข้ามไป ไม่พัง)`));
 onDisk.filter((f) => !listed.includes(f)).forEach((f) => err(`data/${f} มีอยู่แต่ index.html ไม่ได้โหลด — เพิ่ม <script src="data/${f}">`));
@@ -23,8 +23,8 @@ for (const f of onDisk) {
     vm.runInContext(fs.readFileSync(path.join(dir, f), "utf8"), ctx, { filename: f });
     const extra = Object.keys(ctx).filter((k) => k !== "window");
     if (extra.length) warn(`${f}: สร้างตัวแปร global เพิ่ม (${extra.join(", ")}) — ห่อด้วย window.BANK / window.NOTES เท่านั้น`);
-    const wkeys = Object.keys(ctx.window).filter((k) => k !== "BANK" && k !== "NOTES");
-    if (wkeys.length) warn(`${f}: แตะ window.${wkeys.join(", window.")} — ควรใช้แค่ window.BANK / window.NOTES`);
+    const wkeys = Object.keys(ctx.window).filter((k) => !["BANK", "NOTES", "SCORES"].includes(k));
+    if (wkeys.length) warn(`${f}: แตะ window.${wkeys.join(", window.")} — ควรใช้แค่ window.BANK / window.NOTES / window.SCORES`);
   } catch (e) { err(`${f}: โหลดไม่ได้ — ${e.message} (ไฟล์ต้องขึ้นต้นด้วย window.BANK = window.BANK || {}; หรือ window.NOTES = window.NOTES || {};)`); }
 }
 
@@ -133,4 +133,33 @@ for (const [sid, list] of Object.entries(NOTES)) {
 }
 
 console.log(errors ? `\nพบปัญหา ${errors} จุด${warnings ? `, ข้อควรดู ${warnings} จุด` : ""}` : `\nผ่านทั้งหมด${warnings ? ` (ข้อควรดู ${warnings} จุด)` : ""}`);
+
+// ---------- ผลสอบจริง (data/scores.js) ----------
+{
+  const ctx = { window: {} }; vm.createContext(ctx);
+  const f = path.join(dir, "scores.js");
+  if (fs.existsSync(f)) {
+    let bad = 0;
+    try {
+      vm.runInContext(fs.readFileSync(f, "utf8"), ctx);
+      const S = ctx.window.SCORES, subs = ["thai", "math", "sci", "eng", "soc"];
+      if (!Array.isArray(S)) { console.error("✗ scores.js: window.SCORES ต้องเป็น array"); bad++; }
+      else S.forEach((e, i) => {
+        const at = `scores[${i}] ${e && e.id}`;
+        if (!e || !/^\d{4}-\d{2}-\d{2}$/.test(e.date)) { console.error(`✗ ${at}: date ต้องเป็น YYYY-MM-DD`); bad++; }
+        for (const [sid, r] of Object.entries((e && e.results) || {})) {
+          if (!subs.includes(sid)) { console.error(`✗ ${at}: ไม่รู้จักวิชา ${sid}`); bad++; }
+          if (!(r.full > 0 && r.score >= 0 && r.score <= r.full)) { console.error(`✗ ${at}/${sid}: คะแนนต้องอยู่ระหว่าง 0 ถึงคะแนนเต็ม`); bad++; }
+        }
+        for (const [sid, list] of Object.entries((e && e.weak) || {})) (list || []).forEach((w) => (w.topics || []).forEach((t) => {
+          const b = BANK[sid];
+          if (b && !b.questions.some((q) => q.topic === t)) { console.error(`✗ ${at}/weak/${sid}: topic "${t}" ไม่มีในคลังข้อสอบ`); bad++; }
+        }));
+      });
+    } catch (e) { console.error(`✗ scores.js: โหลดไม่ได้ — ${e.message}`); bad++; }
+    console.log(bad ? `scores.js: พบปัญหา ${bad} จุด` : "scores.js: ผ่าน");
+    errors += bad;
+  }
+}
+
 process.exit(errors ? 1 : 0);
