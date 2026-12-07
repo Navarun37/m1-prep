@@ -2,3 +2,8 @@
 *.pdf
 .claude/
 .DS_Store
+private/
+data/คะแนนสอบDek-D/*.html
+profile/
+/*.png
+data/คะแนนสอบDek-D/

@@ -3,23 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>สมุดซ้อมสอบ ม.1</title>
-  <meta name="description" content="ฝึกทำข้อสอบเข้า ม.1 ตรวจคำตอบทันที พร้อมเฉลยและสรุปเนื้อหา ใช้ได้ทั้งมือถือและคอมพิวเตอร์">
-  <meta name="theme-color" content="#FAFCFF">
-  <meta name="color-scheme" content="light">
+  <title>พิชิต ม.1 · ฝึกข้อสอบเข้า ม.1 แบบเกมผจญภัย</title>
+  <meta name="description" content="พิชิต ม.1 ฝึกทำข้อสอบเข้า ม.1 แบบเกมผจญภัย เลือกด่านตามวิชา ตรวจคำตอบทันที เก็บข้อที่พลาดไว้ทบทวน พร้อมเฉลยและสรุปเนื้อหา">
+  <meta name="theme-color" content="#120a1c">
+  <meta name="color-scheme" content="dark light">
   <meta name="format-detection" content="telephone=no">
-  <meta name="apple-mobile-web-app-title" content="ซ้อมสอบ ม.1">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23FAFCFF'/><path d='M14 34l12 12 24-28' fill='none' stroke='%23D62839' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+  <meta name="apple-mobile-web-app-title" content="พิชิต ม.1">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-1 0 16 16' shape-rendering='crispEdges'><rect x='-1' width='16' height='16' fill='%23120a1c'/><path fill='%23e9eef8' d='M5 2h3v1h-3zM4 3h1v1h-1zM8 3h1v1h-1zM9 4h1v1h-1zM10 5h1v1h-1zM11 6h1v1h-1zM11 7h1v1h-1zM11 8h1v1h-1zM10 9h1v1h-1z'/><path fill='%23a669fa' d='M5 3h3v1h-3zM8 4h1v1h-1zM9 5h1v1h-1zM10 6h1v1h-1zM10 7h1v1h-1zM10 8h1v1h-1z'/><path fill='%23dfff45' d='M8 5h1v1h-1zM7 6h1v1h-1zM6 7h1v1h-1zM5 8h1v1h-1zM4 9h1v1h-1zM3 10h1v1h-1zM2 11h1v1h-1zM1 12h1v1h-1z'/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&family=Mali:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&family=Mitr:wght@400;500;600&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <a class="skip" href="#app">ข้ามไปที่เนื้อหา</a>
   <header class="masthead">
     <div class="mast-top">
-      <a class="brand" href="#/">สมุดซ้อมสอบ <span class="brand-grade">ม.1</span></a>
+      <a class="brand" href="#/" aria-label="พิชิต ม.1 กลับฐานทัพ"><span class="brand-mark"><svg class="brand-pick" viewBox="0 0 14 14" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="#e9eef8" d="M5 2h3v1h-3zM4 3h1v1h-1zM8 3h1v1h-1zM9 4h1v1h-1zM10 5h1v1h-1zM11 6h1v1h-1zM11 7h1v1h-1zM11 8h1v1h-1zM10 9h1v1h-1z"/><path fill="#a669fa" d="M5 3h3v1h-3zM8 4h1v1h-1zM9 5h1v1h-1zM10 6h1v1h-1zM10 7h1v1h-1zM10 8h1v1h-1z"/><path fill="#dfff45" d="M8 5h1v1h-1zM7 6h1v1h-1zM6 7h1v1h-1zM5 8h1v1h-1zM4 9h1v1h-1zM3 10h1v1h-1zM2 11h1v1h-1zM1 12h1v1h-1z"/></svg></span><span class="brand-text">พิชิต <span class="brand-grade">ม.1</span></span></a>
       <div id="account" class="account"></div>
     </div>
     <nav class="subjects" aria-label="วิชา" id="subjects"></nav>
@@ -29,8 +29,8 @@
   </main>
   <p id="live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
   <footer class="foot">
-    <p>โจทย์ในเว็บนี้แต่งขึ้นใหม่ตามแนวข้อสอบเข้า ม.1</p>
-    <p>คะแนนเก็บในเครื่องนี้ ถ้าล็อกอิน Google จะซิงก์ไปทุกเครื่องที่ใช้บัญชีเดียวกัน</p>
+    <p><span class="px">พิชิต ม.1</span> · โจทย์ทั้งหมดแต่งขึ้นใหม่ตามแนวข้อสอบเข้า ม.1 ตัวละครและภาพทุกชิ้นวาดขึ้นเองในเว็บนี้</p>
+    <p>ความคืบหน้าเก็บในเครื่องนี้ ถ้าล็อกอิน Google จะซิงก์ไปทุกเครื่องที่ใช้บัญชีเดียวกัน</p>
   </footer>
   <script>
     // จดไฟล์ข้อมูลที่โหลดไม่สำเร็จ (404 / syntax error) ให้ app.js แจ้งเด็กว่า "โหลดใหม่" แทนที่จะเงียบไป
@@ -50,9 +50,9 @@
   <script src="data/notes-eng.js"></script>
   <script src="data/soc.js"></script>
   <script src="data/notes-soc.js"></script>
-  <script src="data/scores.js?v=3"></script>
-  <script src="app.js?v=4"></script>
-  <script src="firebase-config.js?v=4"></script>
-  <script type="module" src="sync.js?v=4"></script>
+  <script src="data/scores.js?v=6"></script>
+  <script src="app.js?v=6"></script>
+  <script src="firebase-config.js?v=6"></script>
+  <script type="module" src="sync.js?v=6"></script>
 </body>
 </html>

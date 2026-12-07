@@ -11,7 +11,7 @@ window.NOTES.thai = [
   <div class="grp"><h4>อักษรต่ำ 24 ตัว</h4><p class="mnemonic-plain">ที่เหลือทั้งหมด เช่น <span class="letters">ค ง ช น พ ม ย ร ล ว</span></p></div>
 </div>
 <div class="table-wrap"><table class="tone">
-  <thead><tr><th>อักษร</th><th>ไม่มีรูป</th><th>่</th><th>้</th><th>๊</th><th>๋</th></tr></thead>
+  <thead><tr><th>อักษร</th><th>ไม่มีรูป</th><th>อ่</th><th>อ้</th><th>อ๊</th><th>อ๋</th></tr></thead>
   <tbody>
     <tr><th>กลาง คำเป็น</th><td>สามัญ</td><td>เอก</td><td>โท</td><td>ตรี</td><td>จัตวา</td></tr>
     <tr><th>กลาง คำตาย</th><td>เอก</td><td>–</td><td>โท</td><td>ตรี</td><td>จัตวา</td></tr>

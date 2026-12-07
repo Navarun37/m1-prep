@@ -5,7 +5,8 @@
 // โครงข้อมูลบนคลาวด์ (กฎ Firestore ให้เจ้าของบัญชีอ่าน/เขียนได้คนเดียว):
 //   users/{uid}/attempts/{t}_{subject}  ชุดที่ทำเสร็จ 1 ชุด = 1 เอกสาร (ไม่ลบ)
 //   users/{uid}/scores/{id}             ผลสอบจริงที่กรอกเอง (ลบได้)
-//   users/{uid}/state/main              สถิติรายข้อ { stats } (วิชาที่เปิดล่าสุดไม่ซิงก์ เป็นของแต่ละเครื่อง)
+//   users/{uid}/state/main              { stats, quest, profile } สถิติรายข้อ ด่านบนแผนที่/รางวัล และตัวละคร
+//                                       (วิชาที่เปิดล่าสุดไม่ซิงก์ เป็นของแต่ละเครื่อง)
 const SDK = "https://www.gstatic.com/firebasejs/12.0.0/";
 const KEY = "m1prep:v1";
 const SKEY = "m1prep:scores:v1";
@@ -21,6 +22,7 @@ const hKey = (h) => `${Math.round(h.t)}_${h.subject}`;
 // เทียบแบบเรียงชื่อคีย์ก่อน (Firestore อาจคืนลำดับคีย์ต่างจากที่ส่งไป)
 const canon = (x) => JSON.stringify(x, (k, v) => (isObj(v) ? Object.fromEntries(Object.keys(v).sort().map((kk) => [kk, v[kk]])) : v));
 const same = (a, b) => canon(a) === canon(b);
+const hasKey = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 let fb = null;       // ฟังก์ชันจาก SDK
 let auth = null, db = null;
@@ -114,7 +116,10 @@ function readMeta() {
 }
 const validAttempt = (h) => isObj(h) && typeof h.subject === "string" && Number.isFinite(h.t) &&
   Number.isFinite(h.score) && Number.isFinite(h.total);
-const cleanAttempt = (h) => ({ t: Math.round(h.t), subject: h.subject, label: String(h.label || ""), score: h.score, total: h.total, secs: +h.secs || 0 });
+// answered = จำนวนข้อที่ตอบจริง (จำลองสอบส่งก่อนครบ) ชุดเก่าไม่มีฟิลด์นี้
+const cleanAttempt = (h) => ({ t: Math.round(h.t), subject: h.subject, label: String(h.label || ""), score: h.score, total: h.total, secs: +h.secs || 0,
+  ...(Number.isFinite(h.answered) ? { answered: h.answered } : {}) });
+const HISTORY_MAX = 5000; // ต้องตรงกับ app.js (XP/LV คิดจากประวัติ ห้ามตัดจนเลเวลลด)
 const cleanScore = (r) => ({ id: r.id, date: String(r.date), name: String(r.name || "สอบเอง").slice(0, 60), subject: String(r.subject), score: +r.score, full: +r.full });
 
 // สถิติรายข้อ: เอาของเครื่องที่ตอบข้อนั้นมากครั้งกว่า (ข้อมูลใหม่กว่า)
@@ -131,6 +136,48 @@ function mergeStats(a, b) {
     }
   }
   return out;
+}
+
+// ด่านบนแผนที่ / รางวัล: quest = { map: { [id]: {v, t} }, rewards: { [id]: {v, t} } }
+// รวมทีละรายการ เอาที่กดล่าสุด (t มากกว่า) ถ้า t เท่ากันตัดสินด้วยค่าที่เรียงแล้ว ให้ทุกเครื่องได้ผลเดียวกัน
+const QUEST_KINDS = ["map", "rewards"];
+const newer = (a, b) => (a.t !== b.t ? a.t > b.t : canon(a) > canon(b));
+function cleanTimed(m) {
+  const out = {};
+  if (!isObj(m)) return out;
+  for (const [id, r] of Object.entries(m)) {
+    if (id === "__proto__" || !isObj(r) || !Number.isFinite(+r.t)) continue;
+    out[id] = { v: !!r.v, t: +r.t };
+  }
+  return out;
+}
+function cleanQuest(q) {
+  const out = {};
+  if (!isObj(q)) return out;
+  for (const k of QUEST_KINDS) {
+    const m = cleanTimed(q[k]);
+    if (Object.keys(m).length) out[k] = m;
+  }
+  return out;
+}
+function mergeQuest(a, b) {
+  const qa = cleanQuest(a), qb = cleanQuest(b), out = {};
+  for (const k of QUEST_KINDS) {
+    const m = { ...(qa[k] || {}) };
+    for (const [id, r] of Object.entries(qb[k] || {})) if (!m[id] || newer(r, m[id])) m[id] = r;
+    if (Object.keys(m).length) out[k] = m;
+  }
+  return out;
+}
+// ผู้เล่น: { name, t } ทั้งก้อน เอาที่บันทึกล่าสุด (ไม่มีรูปถ่าย ไม่ซิงก์ฟิลด์อื่น)
+function cleanProfile(p) {
+  if (!isObj(p)) return null;
+  return { name: Array.from(String(p.name == null ? "" : p.name)).slice(0, 20).join(""), t: Number.isFinite(+p.t) ? +p.t : 0 };
+}
+function mergeProfile(a, b) {
+  const pa = cleanProfile(a), pb = cleanProfile(b);
+  if (!pa || !pb) return pa || pb;
+  return newer(pb, pa) ? pb : pa;
 }
 
 let timer = 0;
@@ -155,13 +202,22 @@ function reconcile() {
     if (!cloud.attempts.has(k)) writes.push(["set", ["attempts", k], cleanAttempt(h)]);
     if (!allH.has(k)) allH.set(k, cleanAttempt(h));
   }
-  const history = [...allH.values()].sort((x, y) => x.t - y.t).slice(-300);
+  const history = [...allH.values()].sort((x, y) => x.t - y.t).slice(-HISTORY_MAX);
 
   // 2) สถิติรายข้อ + ข้อที่ผิดล่าสุด
   const stats = mergeStats(store.stats, cloud.state.stats);
   const localWrong = Array.isArray(store.wrong) ? store.wrong : [];
   const wrong = [...new Set([...localWrong, ...Object.keys(stats)])].filter((id) => stats[id] && stats[id].last === false);
-  if (!same(stats, mergeStats({}, cloud.state.stats))) writes.push(["state", { stats }]);
+  const statePatch = {};
+  if (!same(stats, mergeStats({}, cloud.state.stats))) statePatch.stats = stats;
+
+  // 2.5) ด่านบนแผนที่ / รางวัล / ตัวละคร (เขียนเฉพาะเมื่อของที่รวมแล้วต่างจากบนคลาวด์ กันเขียนวนไปมา)
+  const quest = mergeQuest(store.quest, cloud.state.quest);
+  // เทียบกับของดิบบนคลาวด์ ถ้ามีฟิลด์เกิน (เช่น profile.avatar จากเวอร์ชันทดลอง) จะเขียนทับให้สะอาดหนึ่งครั้ง
+  if (!same(quest, cloud.state.quest)) statePatch.quest = quest;
+  const profile = mergeProfile(store.profile, cloud.state.profile);
+  if (profile && !same(profile, cloud.state.profile)) statePatch.profile = profile;
+  if (Object.keys(statePatch).length) writes.push(["state", statePatch]);
 
   // 3) ผลสอบจริง: มีการลบ จึงจำว่า id ไหนคลาวด์เคยยืนยันแล้ว
   const localS = readScores();
@@ -182,6 +238,8 @@ function reconcile() {
 
   // เขียนกลับลงเครื่อง (ไม่ปลุกการซิงก์ซ้ำ) แล้ววาดหน้าใหม่ถ้าข้อมูลเปลี่ยน
   const nextStore = { ...store, history, stats, wrong };
+  if (hasKey(store, "quest") || Object.keys(quest).length) nextStore.quest = quest;
+  if (profile) nextStore.profile = profile;
   let changed = false;
   if (!same(nextStore, store)) { api.write(KEY, nextStore, true); changed = true; }
   if (!same(finalScores, localS)) { api.write(SKEY, finalScores, true); changed = true; }
@@ -201,7 +259,9 @@ function push(writes) {
     let p;
     if (w[0] === "set") p = fb.setDoc(fb.doc(db, ...base, ...w[1]), w[2]);
     else if (w[0] === "del") p = fb.deleteDoc(fb.doc(db, ...base, ...w[1]));
-    else p = fb.setDoc(fb.doc(db, ...base, "state", "main"), { ...w[1], updatedAt: fb.serverTimestamp() }, { merge: true });
+    // mergeFields: ฟิลด์ที่ส่งไปจะถูกแทนทั้งก้อน (ไม่ผสมลึก) ฟิลด์เก่าที่ค้างอยู่ เช่น profile.avatar จะหายไป
+    // ส่วนฟิลด์ที่ไม่ได้ส่ง (เช่น stats ตอนแก้แค่ชื่อ) ยังอยู่เหมือนเดิม
+    else p = fb.setDoc(fb.doc(db, ...base, "state", "main"), { ...w[1], updatedAt: fb.serverTimestamp() }, { mergeFields: [...Object.keys(w[1]), "updatedAt"] });
     p.catch(onWriteError);
   }
 }
@@ -242,7 +302,7 @@ function listen(uid) {
   }, onErr));
   unsub.push(fb.onSnapshot(fb.doc(db, "users", uid, "state", "main"), opts, (snap) => {
     const s = snap.exists() ? snap.data() : {};
-    cloud.state = { stats: isObj(s.stats) ? s.stats : {} };
+    cloud.state = { stats: isObj(s.stats) ? s.stats : {}, quest: isObj(s.quest) ? s.quest : {}, profile: isObj(s.profile) ? s.profile : null };
     after("state", snap);
   }, onErr));
 }
