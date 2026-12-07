@@ -16,6 +16,7 @@
   const KEY = "m1prep:v1";         // { stats, wrong, history, lastSubject }
   const QKEY = "m1prep:quiz:v1";   // ชุดที่ทำค้างไว้ แยกตามวิชา { [sid]: savedQuiz }
   const RKEY = "m1prep:result:v1"; // ผลชุดล่าสุด เพื่อให้รีเฟรชหน้าผลคะแนนแล้วยังอยู่
+  const SKEY = "m1prep:scores:v1"; // ผลสอบที่บันทึกเอง [{id,date,name,subject,score,full}]
   const SCOPES = ["all", "wrong", "topic"];
 
   const app = document.getElementById("app");
@@ -47,17 +48,22 @@
       return null;
     }
   }
-  function writeJSON(key, val) {
+  // silent = เขียนจากการซิงก์ ไม่ต้องแจ้ง sync.js ซ้ำ
+  function writeJSON(key, val, silent) {
+    let ok = false;
     if (storageOK) {
       try {
         if (val == null) localStorage.removeItem(key);
         else localStorage.setItem(key, JSON.stringify(val));
         delete mem[key];
-        return true;
+        ok = true;
       } catch {}
     }
-    mem[key] = val == null ? null : JSON.parse(JSON.stringify(val));
-    return false;
+    if (!ok) mem[key] = val == null ? null : JSON.parse(JSON.stringify(val));
+    if (!silent && (key === KEY || key === SKEY)) {
+      try { window.dispatchEvent(new CustomEvent("m1prep:local-change", { detail: { key } })); } catch {}
+    }
+    return ok;
   }
 
   function normStore(o) {
@@ -576,7 +582,6 @@
   }
 
   // ---------- ผลสอบจริง (คะแนนที่เคยสอบ + กราฟรวม) ----------
-  const SKEY = "m1prep:scores:v1"; // ผลสอบที่บันทึกเองในเครื่องนี้ [{id,date,name,subject,score,full}]
   const SERIES = { thai: "#257de0", math: "#f47230", sci: "#00b894", eng: "#f2a600", soc: "#ee7fac" };
   const FULL = { thai: 50, math: 120, sci: 120, eng: 60, soc: 50 };
   const isDate = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -605,7 +610,7 @@
     localScores().forEach((r) => {
       const name = String(r.name || "สอบเอง").slice(0, 60);
       const k = `${r.date}|${name}`;
-      if (!groups.has(k)) groups.set(k, { id: `local:${k}`, date: r.date, name, place: "บันทึกในเครื่องนี้", results: {}, ids: [], weak: null, local: true });
+      if (!groups.has(k)) groups.set(k, { id: `local:${k}`, date: r.date, name, place: "บันทึกเอง", results: {}, ids: [], weak: null, local: true });
       const g = groups.get(k);
       g.results[r.subject] = { score: +r.score, full: +r.full };
       g.ids.push(r.id);
@@ -848,7 +853,7 @@
     if (el.dataset.act === "reload") { location.reload(); return; }
     if (el.dataset.act === "del-score") {
       const ids = new Set((el.dataset.ids || "").split(","));
-      if (!confirm("ลบผลสอบนี้ออกจากเครื่องนี้ไหม")) return;
+      if (!confirm("ลบผลสอบนี้ไหม")) return;
       writeJSON(SKEY, localScores().filter((r) => !ids.has(r.id)));
       viewScores();
       announce("ลบผลสอบแล้ว");
@@ -904,4 +909,19 @@
 
   window.addEventListener("hashchange", route);
   route();
+
+  // ช่องให้ sync.js อ่าน/เขียนข้อมูลผ่านตัวเดียวกับแอป และวาดหน้าใหม่เมื่อมีข้อมูลจากเครื่องอื่น
+  window.M1PREP = {
+    read: (key) => readJSON(key),
+    write: (key, val, silent) => writeJSON(key, val, silent),
+    rerender() {
+      // ระหว่างทำข้อสอบไม่วาดใหม่ (ข้อมูลถูกรวมแล้ว แอปอ่านใหม่ทุกครั้งก่อนบันทึก)
+      if (onQuizRoute()) return;
+      const y = window.scrollY;
+      const focused = document.activeElement;
+      if (focused && app.contains(focused) && /^(INPUT|SELECT|TEXTAREA)$/.test(focused.tagName)) return; // กำลังกรอกฟอร์ม
+      route();
+      window.scrollTo(0, y);
+    }
+  };
 })();

@@ -554,3 +554,63 @@ u { text-decoration-color: var(--pen); text-decoration-thickness: 2px; text-unde
 .form-msg { min-height: 1.5em; margin: 0; font-size: 15px; }
 .form-msg.bad { color: var(--red); }
 .form-msg.ok { color: #0F7B3A; }
+
+/* ---------- บัญชี / ซิงก์ (มุมขวาบน) ---------- */
+.mast-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.account { position: relative; font-size: 15px; line-height: 1.4; }
+.acct-btn {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 2px solid var(--pen);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--pen);
+  font-weight: 500;
+  cursor: pointer;
+}
+.acct-btn:hover { background: var(--pen-wash); }
+.acct > summary {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+.acct > summary::-webkit-details-marker { display: none; }
+.acct-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+.acct-dot.synced { background: #1E8E5A; }
+.acct-dot.syncing, .acct-dot.loading { background: var(--pen); animation: acct-pulse 1.2s ease-in-out infinite; }
+.acct-dot.offline { background: #C98A00; }
+.acct-dot.error { background: var(--red); }
+@keyframes acct-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .acct-dot { animation: none !important; } }
+.acct-panel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 5;
+  width: min(300px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 4px 4px 0 var(--desk);
+}
+.acct-panel p { margin: 0 0 10px; }
+.acct-panel small { color: var(--muted); overflow-wrap: anywhere; }
+.acct-note { color: var(--muted); font-size: 14px; }
+.acct-panel .btn { width: 100%; }
+.acct-err { margin: 6px 0 0; color: var(--red); font-size: 14px; max-width: 300px; }
+@media (max-width: 479px) {
+  .mast-top { flex-wrap: nowrap; }
+  .brand { white-space: nowrap; font-size: 24px; }
+  .acct-btn, .acct-status { white-space: nowrap; }
+  .acct-long { display: none; }
+  .acct-btn, .acct > summary { padding: 6px 12px; }
+  .acct-status { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 359px) {
+  .mast-top { gap: 8px; }
+  .brand { font-size: 20px; }
+  .acct-btn, .acct > summary { padding: 4px 10px; font-size: 14px; }
+}

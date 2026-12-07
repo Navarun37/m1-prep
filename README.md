@@ -47,3 +47,14 @@ node tools/validate.js
 ```
 
 โจทย์ทั้งหมดแต่งขึ้นใหม่ตามแนวข้อสอบ ไม่ได้คัดลอกจากข้อสอบต้นฉบับ
+
+## ซิงก์ข้ามเครื่อง (Firebase)
+
+- `firebase-config.js` เก็บค่าเชื่อมต่อโปรเจกต์ Firebase `m1-prep` (ค่าสาธารณะ ไม่ใช่รหัสลับ)
+- `sync.js` เป็นไฟล์แยก ถ้าโหลด Firebase ไม่ได้ เว็บยังใช้งานได้ปกติ แค่ไม่ซิงก์
+  - ล็อกอิน Google แบบป๊อปอัป แล้วเทียบข้อมูลในเครื่องกับ Firestore
+  - ข้อมูลที่ซิงก์: ชุดที่ทำเสร็จ, สถิติรายข้อ (รวมข้อที่ผิด), ผลสอบจริงที่กรอกเอง
+  - ข้อมูลที่ไม่ซิงก์: ชุดที่ทำค้างอยู่ และวิชาที่เปิดล่าสุด (เป็นของแต่ละเครื่อง)
+- โครงข้อมูล: `users/{uid}/attempts/{t}_{subject}`, `users/{uid}/scores/{id}`, `users/{uid}/state/main`
+- กฎ Firestore: `match /users/{uid}/{document=**} { allow read, write: if request.auth != null && request.auth.uid == uid; }`
+- โดเมนที่ต้องอยู่ใน Authentication → Authorized domains: `navarun37.github.io` และ `localhost`

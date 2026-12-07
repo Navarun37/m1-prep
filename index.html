@@ -13,12 +13,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&family=Mali:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <a class="skip" href="#app">ข้ามไปที่เนื้อหา</a>
   <header class="masthead">
-    <a class="brand" href="#/">สมุดซ้อมสอบ <span class="brand-grade">ม.1</span></a>
+    <div class="mast-top">
+      <a class="brand" href="#/">สมุดซ้อมสอบ <span class="brand-grade">ม.1</span></a>
+      <div id="account" class="account"></div>
+    </div>
     <nav class="subjects" aria-label="วิชา" id="subjects"></nav>
   </header>
   <main id="app" class="paper" tabindex="-1">
@@ -27,7 +30,7 @@
   <p id="live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
   <footer class="foot">
     <p>โจทย์ในเว็บนี้แต่งขึ้นใหม่ตามแนวข้อสอบเข้า ม.1</p>
-    <p>คะแนนและข้อที่ตอบผิดเก็บไว้ในเครื่องนี้เท่านั้น</p>
+    <p>คะแนนเก็บในเครื่องนี้ ถ้าล็อกอิน Google จะซิงก์ไปทุกเครื่องที่ใช้บัญชีเดียวกัน</p>
   </footer>
   <script>
     // จดไฟล์ข้อมูลที่โหลดไม่สำเร็จ (404 / syntax error) ให้ app.js แจ้งเด็กว่า "โหลดใหม่" แทนที่จะเงียบไป
@@ -48,6 +51,8 @@
   <script src="data/soc.js"></script>
   <script src="data/notes-soc.js"></script>
   <script src="data/scores.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
+  <script src="firebase-config.js?v=4"></script>
+  <script type="module" src="sync.js?v=4"></script>
 </body>
 </html>
