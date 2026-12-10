@@ -3,7 +3,9 @@
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const root = path.join(__dirname, "..");
 const dir = path.join(root, "data");
-const SUBJECTS = ["thai", "math", "sci", "eng", "soc"]; // ต้องตรงกับ SUBJECTS ใน app.js
+const SUBJECTS = ["thai", "math", "sci", "eng", "soc", "ss-eng"]; // ต้องตรงกับ SUBJECTS ใน app.js
+// คลังที่แบ่งเป็นชุดตามปี: ทุกข้อต้องมี set ที่อยู่ใน sets ของคลังนั้น และ id ต้องขึ้นต้นด้วย prefix-<set>-
+const SET_BANKS = { "ss-eng": { prefix: "ss-en-" } };
 
 let errors = 0, warnings = 0;
 const err = (m) => { console.error("✗ " + m); errors++; };
@@ -109,6 +111,39 @@ for (const [sid, b] of Object.entries(BANK)) {
     else checkHtml(`${at} explain`, q.explain);
   });
   if (!b.questions.length) warn(`${sid}: ยังไม่มีข้อสอบ`);
+  if (SET_BANKS[sid]) {
+    const sets = Array.isArray(b.sets) ? b.sets : [];
+    if (!sets.length) err(`${sid}: ต้องมี sets (รายการชุดข้อสอบ)`);
+    const setIds = new Set();
+    sets.forEach((s, i) => {
+      if (!s || typeof s.id !== "string" || !/^[\w-]+$/.test(s.id)) { err(`${sid}.sets[${i}]: id ต้องเป็น a-z 0-9 - _`); return; }
+      if (setIds.has(s.id)) err(`${sid}.sets[${i}]: id ${s.id} ซ้ำ`);
+      setIds.add(s.id);
+      if (!s.label || typeof s.label !== "string") err(`${sid}.sets[${i}] ${s.id}: ต้องมี label`);
+      if (s.mins != null && !(Number.isFinite(s.mins) && s.mins > 0)) err(`${sid}.sets[${i}] ${s.id}: mins ต้องเป็นจำนวนนาทีที่มากกว่า 0`);
+    });
+    if (new Set(sets.map((s) => s && s.label)).size !== sets.length) err(`${sid}: label ของชุดห้ามซ้ำ (ใช้ผูกกับประวัติคะแนน)`);
+    const perSet = {};
+    b.questions.forEach((q, i) => {
+      if (!q) return;
+      const at = `${sid}[${i}] ${q.id || "?"}`;
+      if (!setIds.has(q.set)) { err(`${at}: set "${q.set}" ไม่อยู่ใน sets (${[...setIds].join(", ")})`); return; }
+      if (typeof q.id === "string" && !q.id.startsWith(`${SET_BANKS[sid].prefix}${q.set}-`)) err(`${at}: id ต้องขึ้นต้นด้วย ${SET_BANKS[sid].prefix}${q.set}-`);
+      (perSet[q.set] = perSet[q.set] || { n: 0, dist: [0, 0, 0, 0], run: 0, maxRun: 0, prev: 0 });
+      const p = perSet[q.set];
+      p.n++;
+      if (Number.isInteger(q.answer) && q.answer >= 1 && q.answer <= 4) {
+        p.dist[q.answer - 1]++;
+        p.run = q.answer === p.prev ? p.run + 1 : 1; p.prev = q.answer; p.maxRun = Math.max(p.maxRun, p.run);
+      }
+    });
+    for (const s of sets) {
+      const p = perSet[s && s.id];
+      if (!p) { warn(`${sid}: ชุด ${s && s.id} ยังไม่มีข้อ`); continue; }
+      if (p.maxRun > 3) warn(`${sid}/${s.id}: เฉลยข้อเดียวกันติดกัน ${p.maxRun} ข้อ`);
+      console.log(`  ${sid}/${s.id}: ${p.n} ข้อ, เฉลยข้อ 1–4 = ${p.dist.join("/")}`);
+    }
+  } else if (b.questions.some((q) => q && q.set != null)) warn(`${sid}: มีฟิลด์ set แต่ไม่ได้ลงทะเบียนใน SET_BANKS`);
   const topics = new Set(b.questions.map((q) => q && q.topic));
   console.log(`${sid}: ${b.questions.length} ข้อ, ${topics.size} หัวข้อ, เฉลยข้อ 1–4 = ${dist.join("/")}`);
 }

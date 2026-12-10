@@ -1,14 +1,32 @@
 (() => {
   "use strict";
 
+  // แนวข้อสอบแยกตามโรงเรียน (แถบด้านข้าง) เพิ่มโรงเรียนใหม่: ใส่ที่นี่ แล้วเพิ่มวิชาใน SUBJECTS ที่มี school ตรงกัน
+  // เช่น { id: "bodin", name: "บดินทรเดชา", short: "บดินทร" } / { id: "horwang", name: "หอวัง", short: "หอวัง" }
+  const SCHOOLS = [
+    { id: "samsen", name: "สามเสนวิทยาลัย", short: "สามเสน" },
+    { id: "dekd", name: "แนว Dek-D Pre-test", short: "แนว Dek-D" }
+  ];
+  // real = วิชาที่มีในผลสอบจริง/ฟอร์มกรอกคะแนน, file = ชื่อไฟล์ data/<file>.js (ถ้าไม่ตรงกับ id)
+  // short = ชื่อสั้นเมื่ออยู่ในหน้า/แถบของโรงเรียนนั้นแล้ว
   const SUBJECTS = [
-    { id: "thai", name: "ภาษาไทย" },
-    { id: "math", name: "คณิตศาสตร์" },
-    { id: "sci", name: "วิทยาศาสตร์" },
-    { id: "eng", name: "ภาษาอังกฤษ" },
-    { id: "soc", name: "สังคมศึกษา" }
+    { id: "thai", name: "ภาษาไทย", school: "dekd", real: true },
+    { id: "math", name: "คณิตศาสตร์", school: "dekd", real: true },
+    { id: "sci", name: "วิทยาศาสตร์", school: "dekd", real: true },
+    { id: "eng", name: "ภาษาอังกฤษ", school: "dekd", real: true },
+    { id: "soc", name: "สังคมศึกษา", school: "dekd", real: true },
+    { id: "ss-eng", name: "อังกฤษ แนวสามเสน", short: "ภาษาอังกฤษ", school: "samsen", file: "samsen-eng",
+      realNote: "สนามจริงของน้องคือ <b>สามเสน ห้องปกติ</b> ข้อสอบอังกฤษ 25 ข้อ (ข้อ 96–120 ในกระดาษคำตอบ) ฝึกชุดห้องปกติก่อน ชุดห้องพิเศษไว้ท้าทายตัวเอง" }
   ];
   const SUBJECT_IDS = new Set(SUBJECTS.map((s) => s.id));
+  const REAL_SUBJECTS = SUBJECTS.filter((s) => s.real);
+  const REAL_IDS = new Set(REAL_SUBJECTS.map((s) => s.id));
+  const subjOf = (sid) => SUBJECTS.find((s) => s.id === sid) || null;
+  const schoolOf = (id) => SCHOOLS.find((s) => s.id === id) || null;
+  const subjectsOf = (schoolId) => SUBJECTS.filter((s) => s.school === schoolId);
+  // ภารกิจวันนี้ + ปุ่ม "เริ่มฝึก" บนฐานทัพ ชี้ไปที่ชุดแรกในรายการที่ยังไม่เคยทำจบ
+  // (ทำจบทุกชุดแล้ว → ชุดที่คะแนนดีที่สุดยังต่ำสุด) เปลี่ยนเป้าหมายแค่แก้ค่านี้
+  const DAILY_FOCUS = { sid: "ss-eng", sets: ["69n", "69n2"], mode: "exam", name: "ทำแนวสามเสน อังกฤษ 1 ชุด" };
   // วันสอบที่รู้แล้ว (เพิ่มได้เรื่อย ๆ) นับถอยหลังจะแสดงสนามที่ใกล้ที่สุดที่ยังไม่ผ่าน note = เวลา/ห้องสอบ (ไม่ใส่ก็ได้)
   const EXAMS = [
     { name: "สอบเข้า ม.1 สามเสนวิทยาลัย", date: "2026-12-13" },
@@ -20,7 +38,7 @@
   const QKEY = "m1prep:quiz:v1";   // ชุดที่ทำค้างไว้ แยกตามวิชา { [sid]: savedQuiz }
   const RKEY = "m1prep:result:v1"; // ผลชุดล่าสุด เพื่อให้รีเฟรชหน้าผลคะแนนแล้วยังอยู่
   const SKEY = "m1prep:scores:v1"; // ผลสอบที่บันทึกเอง [{id,date,name,subject,score,full}]
-  const SCOPES = ["all", "wrong", "topic"];
+  const SCOPES = ["all", "wrong", "topic", "set"];
   const HISTORY_MAX = 5000;        // ต้องตรงกับ sync.js
 
   const app = document.getElementById("app");
@@ -118,9 +136,20 @@
           });
         });
         if (questions.length) {
+          // ชุดข้อสอบตามปี (ถ้ามี) { id, label, room, mins, src } เรียงข้อตามลำดับในไฟล์
+          const sets = (Array.isArray(raw.sets) ? raw.sets : [])
+            .filter((s) => isObj(s) && typeof s.id === "string" && s.id && typeof s.label === "string")
+            .map((s) => ({
+              id: s.id, label: s.label, room: typeof s.room === "string" ? s.room : "",
+              mins: Number.isFinite(+s.mins) && +s.mins > 0 ? +s.mins : 0,
+              src: typeof s.src === "string" ? s.src : "", timeNote: typeof s.timeNote === "string" ? s.timeNote : "",
+              qs: questions.filter((q) => q.set === s.id)
+            }))
+            .filter((s) => s.qs.length);
           out = {
             name: typeof raw.name === "string" && raw.name ? raw.name : subjName(sid),
             questions,
+            sets,
             byId: new Map(questions.map((q) => [q.id, q]))
           };
         }
@@ -138,7 +167,31 @@
     }));
   }
   // index.html บันทึกไฟล์ที่โหลดไม่สำเร็จ (404 / syntax error) ไว้ใน window.M1_LOAD_ERRORS
-  const loadFailed = (sid) => (window.M1_LOAD_ERRORS || []).some((src) => new RegExp(`/data/(notes-)?${sid}\\.js`).test(src));
+  const fileOf = (sid) => ((subjOf(sid) || {}).file || sid).replace(/[^\w-]/g, "");
+  const loadFailed = (sid) => (window.M1_LOAD_ERRORS || []).some((src) => new RegExp(`/data/(notes-)?${fileOf(sid)}\\.js`).test(src));
+
+  // ---------- ชุดข้อสอบตามปี ----------
+  const setOf = (sid, setId) => { const b = bank(sid); return b ? b.sets.find((s) => s.id === setId) || null : null; };
+  // ประวัติของชุดนี้ (label ของชุดใช้ผูกกับ history เพราะซิงก์ข้ามเครื่องได้)
+  function setRecord(sid, set) {
+    const hs = store.history.filter((h) => h.subject === sid && h.label === set.label && h.total === set.qs.length);
+    const best = hs.reduce((m, h) => Math.max(m, h.score), -1);
+    // done = ทำจบจริง (ตอบอย่างน้อยครึ่งชุด) ใช้ตัดสินว่าภารกิจวันนี้จะไปชุดถัดไปหรือยัง
+    const done = hs.filter((h) => (Number.isFinite(h.answered) ? h.answered : h.total) * 2 >= h.total).length;
+    return { n: hs.length, done, best: best < 0 ? null : best };
+  }
+  const setHref = (sid, setId, mode) => `#/quiz/${sid}/set/${enc(setId)}/${mode === "practice" ? "practice" : "exam"}`;
+  // เป้าหมายของภารกิจวันนี้ตาม DAILY_FOCUS
+  function focusTarget() {
+    const b = bank(DAILY_FOCUS.sid);
+    if (!b) return null;
+    const sets = DAILY_FOCUS.sets.map((id) => b.sets.find((s) => s.id === id)).filter(Boolean);
+    if (!sets.length) return null;
+    const recs = sets.map((s) => ({ s, r: setRecord(DAILY_FOCUS.sid, s) }));
+    const pick = recs.find((x) => !x.r.done) ||
+      recs.slice().sort((a, c) => a.r.best / a.s.qs.length - c.r.best / c.s.qs.length)[0];
+    return { sid: DAILY_FOCUS.sid, set: pick.s, href: setHref(DAILY_FOCUS.sid, pick.s.id, DAILY_FOCUS.mode) };
+  }
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const plain = (html) => { const t = document.createElement("template"); t.innerHTML = html; return t.content.textContent; };
@@ -229,11 +282,15 @@
     qz.score = list.filter((q) => picks[q.id] === q.answer).length;
     return qz;
   }
+  const hasArg = (scope) => scope === "topic" || scope === "set";
   const sameKey = (s, sid, scope, arg, mode) =>
-    s.sid === sid && s.scope === scope && s.mode === mode && (scope !== "topic" || s.arg === arg);
+    s.sid === sid && s.scope === scope && s.mode === mode && (!hasArg(scope) || s.arg === arg);
   const quizHash = (s) => s.scope === "topic"
     ? `#/quiz/${s.sid}/topic/${enc(s.arg)}`
+    : s.scope === "set" ? setHref(s.sid, s.arg, s.mode)
     : `#/quiz/${s.sid}/${s.scope}/${s.mode}`;
+  // เวลาแนะนำ (นาที) ของชุดที่กำลังทำ 0 = ไม่มี (นับเวลาขึ้นอย่างเดียว)
+  const targetMins = (qz) => { if (!qz || qz.scope !== "set") return 0; const s = setOf(qz.sid, qz.arg); return s ? s.mins : 0; };
   const onQuizRoute = () => location.hash.startsWith("#/quiz/");
   // ชุดที่ทำค้างไว้และเริ่มทำไปแล้วจริง (ไม่นับชุดที่แค่เปิดดูข้อแรก)
   function resumable(sid) {
@@ -246,19 +303,42 @@
     return `<p class="notice" role="status">ข้อมูลในเครื่องนี้เสียหาย เว็บจึงเริ่มบันทึกใหม่ ข้อมูลเดิมเก็บสำรองไว้ในเครื่องแล้ว (m1prep:v1:broken)</p>`;
   }
 
-  // ---------- แถบวิชา ----------
+  // ---------- แถบเมนูหลัก + แถบโรงเรียน ----------
+  // active: "home" | "weak" | "scores" | <sid> | "school:<id>"
+  const schoolsNav = document.getElementById("schools");
+  function scrollIntoRow(row) {
+    const a = row && row.querySelector("[aria-current]");
+    if (!a) return;
+    const l = a.offsetLeft - row.offsetLeft, r = l + a.offsetWidth;
+    if (l < row.scrollLeft || r > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, l - 24);
+  }
   function renderNav(active) {
     const cur = (k) => (k === active ? ' aria-current="page"' : "");
     nav.innerHTML = `<a href="#/" class="tab-home"${cur("home")}>ฐานทัพ</a>` +
       `<a href="#/weak" class="tab-weak"${cur("weak")}>ฝึกจุดอ่อน</a>` +
-      SUBJECTS.map((s) => `<a href="#/s/${s.id}"${cur(s.id)}>${s.name}</a>`).join("") +
       `<a href="#/scores" class="tab-scores"${cur("scores")}>ผลสอบ</a>`;
-    // มือถือ: เลื่อนแถบให้เห็นแท็บที่เลือกอยู่
-    const a = nav.querySelector("[aria-current]");
-    if (a) {
-      const l = a.offsetLeft, r = l + a.offsetWidth;
-      if (l < nav.scrollLeft || r > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = Math.max(0, l - 24);
-    }
+    if (!schoolsNav) return;
+    const subj = subjOf(active);
+    const activeSchool = subj ? subj.school : String(active).startsWith("school:") ? String(active).slice(7) : "";
+    // aria-current: หน้าโรงเรียนเอง = page, อยู่ในวิชาของโรงเรียนนั้น = true
+    const schCur = (id) => (id !== activeSchool ? "" : subj ? ' aria-current="true"' : ' aria-current="page"');
+    const visible = SCHOOLS.filter((sc) => subjectsOf(sc.id).length);
+    const subLink = (s, cls) => `<a class="${cls}" href="#/s/${s.id}" style="--c:${SERIES[s.id] || "var(--lime)"}"${cur(s.id)}>${esc(s.short || s.name)}</a>`;
+    const tree = visible.map((sc) => `
+      <li class="sch${sc.id === activeSchool ? " on" : ""}">
+        <a class="sch-link" href="#/school/${sc.id}"${schCur(sc.id)}>${esc(sc.name)}</a>
+        <ul class="sch-subs">${subjectsOf(sc.id).map((s) => `<li>${subLink(s, "sub-link")}</li>`).join("")}</ul>
+      </li>`).join("");
+    const chips = visible.map((sc) => `<a class="chip sch-chip" href="#/school/${sc.id}"${schCur(sc.id)}>${esc(sc.short || sc.name)}</a>`).join("");
+    const subChips = activeSchool && subjectsOf(activeSchool).length > 1
+      ? subjectsOf(activeSchool).map((s) => subLink(s, "chip sub-chip")).join("") : "";
+    schoolsNav.innerHTML = `
+      <div class="sch-tree"><p class="sch-h" aria-hidden="true">แนวข้อสอบ</p><ul class="sch-list">${tree}</ul></div>
+      <div class="sch-chips">
+        <div class="chip-row">${chips}</div>
+        ${subChips ? `<div class="chip-row subs">${subChips}</div>` : ""}
+      </div>`;
+    schoolsNav.querySelectorAll(".chip-row").forEach(scrollIntoRow);
   }
 
   // ---------- หน้าแรกของวิชา ----------
@@ -326,8 +406,9 @@
     ).join("");
 
     app.innerHTML = `
-      <p class="backlink"><a href="#/">← ฐานทัพ</a></p>
-      <h1 class="stage-title" style="--c:${SERIES[sid]}"><span class="cube sm" aria-hidden="true"><span>${GLYPH[sid] || ""}</span></span>ด่าน${esc(b.name)}</h1>
+      <p class="backlink"><a href="#/">← ฐานทัพ</a>${schoolOf((subjOf(sid) || {}).school) && subjectsOf(subjOf(sid).school).length > 1 ? `<span class="crumb-sep" aria-hidden="true">/</span><a href="#/school/${subjOf(sid).school}">${esc(schoolOf(subjOf(sid).school).name)}</a>` : ""}</p>
+      <h1 class="stage-title" style="--c:${SERIES[sid]}"><span class="cube sm" aria-hidden="true"><span>${GLYPH[sid] || ""}</span></span>${subjOf(sid).school === "dekd" ? `ด่าน${esc(b.name)}` : `<span>ด่าน${esc((schoolOf(subjOf(sid).school) || {}).name || "")}<small class="stage-sub">${esc(subjOf(sid).short || b.name)}</small></span>`}</h1>
+      ${subjOf(sid).realNote ? `<p class="real-note">${subjOf(sid).realNote}</p>` : ""}
       ${exam ? `
       <div class="countdown">
         <span class="days">${exam.days === 0 ? "วันนี้" : exam.days}</span>
@@ -338,12 +419,13 @@
       ${resetNoticeHtml()}${storageNote}
       ${resumeHtml}
 
+      ${b.sets.length ? setsSection(sid, b, resumeHtml ? resume : null) : `
       <h2>ทำครบชุด ${qs.length} ข้อ</h2>
       <p class="lede">ฝึกทีละข้อจะเห็นเฉลยทันทีหลังตอบ ส่วนจำลองสอบจะจับเวลาและตรวจตอนส่ง</p>
       <div class="actions">
         <a class="btn" href="#/quiz/${sid}/all/practice">ฝึกทีละข้อ</a>
         <a class="btn ghost" href="#/quiz/${sid}/all/exam">จำลองสอบ</a>
-      </div>
+      </div>`}
 
       <h2>ข้อที่ตอบผิด</h2>
       ${wrong.length
@@ -366,6 +448,53 @@
     `;
   }
 
+  // การ์ดชุดข้อสอบตามปี (หน้าวิชาที่มี sets) ห้องปกติขึ้นก่อน
+  const ROOM_ORDER = ["ปกติ", "พิเศษ"];
+  const ROOM_TITLE = { "ปกติ": "ห้องปกติ (แนวเดียวกับสนามจริงของน้อง)", "พิเศษ": "ห้องพิเศษ (โจทย์ยากขึ้น ไว้ท้าทาย)" };
+  function setsSection(sid, b, resume) {
+    const focus = focusTarget();
+    const rooms = [...new Set(b.sets.map((s) => s.room))].sort((x, y) =>
+      (ROOM_ORDER.indexOf(x) + 1 || 99) - (ROOM_ORDER.indexOf(y) + 1 || 99));
+    const card = (set) => {
+      const rec = setRecord(sid, set);
+      const isFocus = focus && focus.sid === sid && focus.set.id === set.id;
+      const res = resume && resume.scope === "set" && resume.arg === set.id ? resume : null;
+      const btn = (mode, cls, text) => `<a class="btn${cls}" href="${setHref(sid, set.id, mode)}">${res && res.mode === mode ? `ทำต่อ (${modeName(mode)})` : text}</a>`;
+      return `<li class="set-card${isFocus ? " focus" : ""}">
+        <div class="set-top">
+          <h3 class="set-name">${esc(set.label)}</h3>
+          ${isFocus ? `<span class="set-tag">ภารกิจวันนี้</span>` : ""}${res ? `<span class="resume-badge">ทำค้างไว้</span>` : ""}
+        </div>
+        <p class="set-meta"><span class="px">${set.qs.length}</span> ข้อ${set.mins ? ` · เวลาแนะนำ <span class="px">${set.mins}</span> นาที` : ""}</p>
+        ${set.src ? `<p class="set-src">${esc(set.src)}</p>` : ""}
+        <p class="set-best">${rec.best == null ? "ยังไม่เคยทำ" : `คะแนนดีที่สุด <b class="px">${rec.best}/${set.qs.length}</b> · ทำแล้ว ${rec.n} ครั้ง`}</p>
+        <div class="actions">${btn("exam", "", "จำลองสอบ จับเวลา")}${btn("practice", " ghost", "ฝึกทีละข้อ")}</div>
+      </li>`;
+    };
+    return `
+      <h2>เลือกชุดข้อสอบ</h2>
+      <p class="lede">ทุกชุดแต่งใหม่ตามรูปแบบข้อสอบจริงของแต่ละปี จำลองสอบจะจับเวลาและตรวจตอนส่ง ส่วนฝึกทีละข้อจะเห็นเฉลยทันที</p>
+      ${rooms.map((r) => `
+        <h3 class="room-h">${esc(ROOM_TITLE[r] || (r ? `ห้อง${r}` : "ชุดอื่น ๆ"))}</h3>
+        <ul class="set-list">${b.sets.filter((s) => s.room === r).map(card).join("")}</ul>`).join("")}
+      ${b.sets.some((s) => s.mins) ? `<p class="hint">เวลาแนะนำคิดจากเวลาสอบจริง (ห้องปกติสอบ 5 วิชารวม 3 ชั่วโมง ตกวิชาละราว 35 นาที) ถ้าเกินเวลา นาฬิกาจะเปลี่ยนสี แต่ยังทำต่อได้</p>` : ""}`;
+  }
+
+  // ---------- หน้าโรงเรียน (รวมวิชาของโรงเรียนนั้น) ----------
+  function viewSchool(id) {
+    const sc = schoolOf(id);
+    if (!sc) return go("#/");
+    const subs = subjectsOf(id).filter((s) => bank(s.id));
+    if (subs.length === 1) return go(`#/s/${subs[0].id}`);
+    renderNav(`school:${id}`);
+    app.innerHTML = `
+      <p class="backlink"><a href="#/">← ฐานทัพ</a></p>
+      <h1 class="page-title">${esc(sc.name)}</h1>
+      ${id === "dekd" ? `<p class="lede">คลังโจทย์แนว Dek-D Pre-test (อิงแนวสอบเข้า ม.1 โรงเรียนชั้นนำ) ครบ 5 วิชา เลือกวิชาที่จะฝึก</p>` : ""}
+      ${subs.length ? `<ul class="stages">${subs.map((s) => stageCard({ ...s, m: mastery(s.id) })).join("")}</ul>`
+        : `<p class="empty">ยังไม่มีข้อสอบของโรงเรียนนี้</p>`}`;
+  }
+
   // ---------- ทำข้อสอบ ----------
   function startQuiz(sid, scope, arg, mode) {
     const b = bank(sid);
@@ -383,6 +512,7 @@
     let list = b.questions;
     let label = "ครบชุด";
     if (scope === "topic") { list = list.filter((q) => q.topic === arg); label = `หัวข้อ ${arg}`; }
+    if (scope === "set") { const set = b.sets.find((s) => s.id === arg); list = set ? set.qs : []; label = set ? set.label : ""; }
     if (scope === "wrong") { const w = new Set(store.wrong); list = list.filter((q) => w.has(q.id)); label = "ข้อที่ตอบผิด"; }
     if (!list.length) return go(`#/s/${sid}`);
 
@@ -393,7 +523,7 @@
       if (!ok) return go(quizHash(saved));
     }
 
-    quiz = { sid, scope, arg: scope === "topic" ? arg : null, label, mode, list, idx: 0, picks: {}, elapsed: 0, seg: null, done: false, secs: 0, score: 0 };
+    quiz = { sid, scope, arg: hasArg(scope) ? arg : null, label, mode, list, idx: 0, picks: {}, elapsed: 0, seg: null, done: false, secs: 0, score: 0 };
     persist();
     renderNav(sid);
     renderQuestion();
@@ -411,7 +541,21 @@
 
   function updateTimer() {
     const t = document.getElementById("timer");
-    if (t && quiz) t.textContent = fmtTime(Math.floor(elapsedMs(quiz) / 1000));
+    if (!t || !quiz) return;
+    const secs = Math.floor(elapsedMs(quiz) / 1000);
+    t.textContent = fmtTime(secs);
+    const mins = targetMins(quiz);
+    const box = t.closest(".timer-box");
+    if (box && mins) box.classList.toggle("over", secs > mins * 60);
+  }
+
+  function timerHtml() {
+    const secs = Math.floor(elapsedMs(quiz) / 1000);
+    const mins = targetMins(quiz);
+    const t = `<span class="timer" id="timer" aria-label="เวลาที่ใช้">${fmtTime(secs)}</span>`;
+    return mins
+      ? `<span class="timer-box${secs > mins * 60 ? " over" : ""}">${t}<span class="timer-target" title="เวลาแนะนำ">/ ${mins}:00</span><span class="sr-only">เวลาแนะนำ ${mins} นาที</span></span>`
+      : t;
   }
 
   // focus: "next" | "question" | { choice: n } | undefined
@@ -457,7 +601,7 @@
     app.innerHTML = `
       <div class="qbar">
         <span><span class="qnum">ข้อ ${idx + 1}</span> / ${list.length}</span>
-        ${mode === "exam" ? `<span class="timer" id="timer" aria-label="เวลาที่ใช้">${fmtTime(Math.floor(elapsedMs(quiz) / 1000))}</span>` : ""}
+        ${mode === "exam" ? timerHtml() : ""}
         <a class="exit" href="#/s/${quiz.sid}">ออก</a>
       </div>
       <div class="progress" aria-hidden="true"><span style="width:${((mode === "exam" ? answered : idx + (revealed ? 1 : 0)) / list.length) * 100}%"></span></div>
@@ -552,10 +696,11 @@
 
     // ย่อหน้าบทอ่าน ตาราง และรูป ไม่ใส่ในหัวรายการ แต่แสดงเต็มเมื่อกดดูเฉลย
     const FIGURE = /<(p|table|svg|figure)\b[\s\S]*?<\/\1>|<img\b[^>]*>/gi;
+    const DIR = /<div class="dir">[\s\S]*?<\/div>/g; // คำสั่งของตอน (Directions) ไม่ใส่ในหัวรายการ
     const review = list.map((q, i) => {
       const p = picks[q.id];
       const ok = p === q.answer;
-      const stem = plain(q.q.replace(FIGURE, " ")).trim();
+      const stem = plain(q.q.replace(DIR, " ").replace(FIGURE, " ")).trim();
       FIGURE.lastIndex = 0;
       const hasFigure = FIGURE.test(q.q);
       FIGURE.lastIndex = 0;
@@ -576,9 +721,10 @@
         <div class="score" role="img" aria-label="ได้ ${score} จาก ${list.length} คะแนน">${SCORE_RING}<span>${score}<small>/${list.length}</small></span></div>
         <div><p class="score-note">${note}</p><p class="xp-gain"><span class="px">+${score * 10 + 20} XP</span> เก็บเข้ากระเป๋าแล้ว</p></div>
       </div>
-      <p class="lede">${modeName(quiz.mode)} ${esc(quiz.label)}${quiz.mode === "exam" ? ` ใช้เวลา ${fmtTime(quiz.secs)}` : ""}</p>
+      <p class="lede">${modeName(quiz.mode)} ${esc(quiz.label)}${quiz.mode === "exam" ? ` ใช้เวลา ${fmtTime(quiz.secs)}` : ""}${quiz.mode === "exam" && targetMins(quiz) ? ` (เวลาแนะนำ ${targetMins(quiz)} นาที${quiz.secs > targetMins(quiz) * 60 ? " เกินเวลาไปนิด ลองทำให้เร็วขึ้น" : " ทันเวลา"})` : ""}</p>
       <div class="actions">
         ${wrongCount && hasWrongLeft ? `<a class="btn" href="#/quiz/${sid}/wrong/practice">ทำข้อที่ผิดอีกครั้ง</a>` : ""}
+        ${quiz.scope === "set" && setOf(sid, quiz.arg) ? `<a class="btn ghost" href="${setHref(sid, quiz.arg, quiz.mode)}">ทำชุดนี้อีกครั้ง</a>` : ""}
         <a class="btn ghost" href="#/s/${sid}">กลับหน้าด่าน</a>
       </div>
       <h2>คะแนนตามหัวข้อ</h2>
@@ -606,7 +752,7 @@
   }
 
   // ---------- ผลสอบจริง (คะแนนที่เคยสอบ + กราฟรวม) ----------
-  const SERIES = { thai: "#257de0", math: "#f47230", sci: "#00b894", eng: "#f2a600", soc: "#ee7fac" };
+  const SERIES = { thai: "#257de0", math: "#f47230", sci: "#00b894", eng: "#f2a600", soc: "#ee7fac", "ss-eng": "#e8455a" };
   const FULL = { thai: 50, math: 120, sci: 120, eng: 60, soc: 50 };
   const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const isDate = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -620,14 +766,14 @@
   function localScores() {
     const a = readJSON(SKEY);
     return Array.isArray(a) ? a.filter((r) => isObj(r) && typeof r.id === "string" && isDate(r.date) &&
-      SUBJECT_IDS.has(r.subject) && validRes(r)) : [];
+      REAL_IDS.has(r.subject) && validRes(r)) : [];
   }
   function allExams() {
     const base = (Array.isArray(window.SCORES) ? window.SCORES : [])
       .filter((e) => isObj(e) && isDate(e.date) && isObj(e.results))
       .map((e) => {
         const results = {};
-        for (const sid of SUBJECT_IDS) if (hasOwn(e.results, sid) && validRes(e.results[sid])) results[sid] = e.results[sid];
+        for (const sid of REAL_IDS) if (hasOwn(e.results, sid) && validRes(e.results[sid])) results[sid] = e.results[sid];
         return { id: String(e.id || e.date), date: e.date, name: String(e.name || "สอบ"), place: e.place ? String(e.place) : "",
           results, weak: isObj(e.weak) ? e.weak : null, local: false };
       });
@@ -667,7 +813,7 @@
   function viewScores() {
     renderNav("scores");
     const exams = allExams();
-    const subs = SUBJECTS.filter((s) => seriesOf(exams, s.id).length);
+    const subs = REAL_SUBJECTS.filter((s) => seriesOf(exams, s.id).length);
     const today = todayStr();
 
     const compareRows = subs.map((s) => {
@@ -685,7 +831,7 @@
       <li>
         <div class="exam-head"><b>${esc(e.name)}</b> <span>${longDate(e.date)}${e.place ? `, ${esc(e.place)}` : ""}</span>
           ${e.local ? `<button type="button" class="linkbtn" data-act="del-score" data-ids="${esc(e.ids.join(","))}">ลบ</button>` : ""}</div>
-        <ul class="exam-res">${SUBJECTS.filter((s) => e.results[s.id]).map((s) => {
+        <ul class="exam-res">${REAL_SUBJECTS.filter((s) => e.results[s.id]).map((s) => {
           const r = e.results[s.id];
           return `<li><span class="sw" style="background:${SERIES[s.id]}"></span>${esc(s.name)} <b>${r.score}/${r.full}</b> (${fmtPct(pctOf(r))})${r.rank ? `, เปอร์เซ็นไทล์ ${r.rank}` : ""}${r.note ? `<small>${esc(r.note)}</small>` : ""}</li>`;
         }).join("")}</ul>
@@ -715,7 +861,7 @@
       <form class="score-form" novalidate>
         <label>วันที่สอบ<input type="date" name="date" value="${today}" max="${today}" required></label>
         <label>ชื่อการสอบ<input type="text" name="name" maxlength="60" placeholder="เช่น สอบเข้า สามเสน" value="สอบเอง"></label>
-        <label>วิชา<select name="subject">${SUBJECTS.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select></label>
+        <label>วิชา<select name="subject">${REAL_SUBJECTS.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select></label>
         <div class="row2">
           <label>ได้คะแนน<input type="number" name="score" inputmode="decimal" min="0" step="any" required></label>
           <label>คะแนนเต็ม<input type="number" name="full" inputmode="decimal" min="1" step="any" value="${FULL.thai}" required></label>
@@ -811,7 +957,7 @@
     resizeT = setTimeout(() => {
       if (!/^#\/scores/.test(location.hash)) return;
       const exams = allExams();
-      drawScoreChart(exams, SUBJECTS.filter((s) => seriesOf(exams, s.id).length));
+      drawScoreChart(exams, REAL_SUBJECTS.filter((s) => seriesOf(exams, s.id).length));
     }, 150);
   });
 
@@ -830,7 +976,7 @@
     let err = "";
     if (!isDate(date)) err = "เลือกวันที่สอบก่อน";
     else if (date > todayStr()) err = "วันที่สอบอยู่ในอนาคต ลองตรวจวันที่อีกครั้ง";
-    else if (!SUBJECT_IDS.has(subject)) err = "เลือกวิชาก่อน";
+    else if (!REAL_IDS.has(subject)) err = "เลือกวิชาก่อน";
     else if (!(full > 0)) err = "คะแนนเต็มต้องมากกว่า 0";
     else if (f.score.value === "" || !Number.isFinite(score)) err = "กรอกคะแนนที่ได้";
     else if (score < 0) err = "คะแนนติดลบไม่ได้";
@@ -844,7 +990,7 @@
     const f2 = app.querySelector(".score-form");
     if (f2) {
       f2.date.value = date; f2.name.value = name;
-      const nextSub = SUBJECTS[(SUBJECTS.findIndex((x) => x.id === subject) + 1) % SUBJECTS.length].id;
+      const nextSub = REAL_SUBJECTS[(REAL_SUBJECTS.findIndex((x) => x.id === subject) + 1) % REAL_SUBJECTS.length].id;
       f2.subject.value = nextSub; f2.full.value = FULL[nextSub] || "";
       f2.score.focus({ preventScroll: true });
     }
@@ -869,7 +1015,7 @@
     { id: "tkd", name: "เรียนเทควันโด", icon: "★" },
     { id: "game", name: "เล่นเกม", icon: "▶" }
   ];
-  const GLYPH = { thai: "ก", math: "π", sci: "ว", eng: "A", soc: "◎" };
+  const GLYPH = { thai: "ก", math: "π", sci: "ว", eng: "A", soc: "◎", "ss-eng": "S" };
   const XP_PER_LEVEL = 500;
   const DAILY_GOAL = 20;
   // ---------- ตัวละคร: ภาพพิกเซลของ OREW และพี่สาว (assets/*.png วาดโดยครอบครัว ไม่ใช่รูปถ่าย) ----------
@@ -964,6 +1110,22 @@
       .filter((e) => e.days >= 0).sort((x, y) => x.days - y.days)[0] || null;
   }
 
+  // การ์ดด่าน (ลูกบาศก์) ใช้บนฐานทัพและหน้าโรงเรียน วิชาที่มีชุดตามปีจะแสดงชุดที่ทำแล้ว
+  function stageCard(s) {
+    const res = resumable(s.id);
+    const b = bank(s.id);
+    const sets = b ? b.sets : [];
+    const setsDone = sets.filter((x) => setRecord(s.id, x).done).length;
+    return `
+          <li><a class="stage${sets.length ? " wide" : ""}" href="#/s/${s.id}" style="--c:${SERIES[s.id]}">
+            <span class="cube" aria-hidden="true"><span>${GLYPH[s.id] || ""}</span></span>
+            ${res ? `<span class="resume-badge">ทำต่อ</span>` : ""}
+            <span class="stage-text"><span class="stage-name">${esc(sets.length ? s.short || s.name : s.name)}</span>
+            <span class="stage-meta">${sets.length ? `ทำแล้ว ${setsDone}/${sets.length} ชุด · ` : ""}ผ่าน ${s.m.ok}/${s.m.total} ข้อ${s.m.wrong ? ` <em>พลาด ${s.m.wrong}</em>` : ""}</span></span>
+            <span class="meter" aria-hidden="true"><span style="width:${s.m.pct * 100}%"></span></span>
+          </a></li>`;
+  }
+
   function viewBase() {
     renderNav("home");
     const p = profile();
@@ -978,7 +1140,16 @@
     const curIdx = QUEST_MAP.findIndex((m) => !m.items.every(questDone));
     const curStop = curIdx >= 0 ? QUEST_MAP[curIdx] : null;
 
+    // ภารกิจหลัก (DAILY_FOCUS): ทำชุดของวิชานั้นจบ 1 ชุดวันนี้ (ตอบอย่างน้อยครึ่งชุด)
+    const focus = focusTarget();
+    const focusB = focus ? bank(focus.sid) : null;
+    const focusLabels = new Set(focusB ? focusB.sets.filter((x) => DAILY_FOCUS.sets.includes(x.id)).map((x) => x.label) : []);
+    const today = dayKey(Date.now());
+    const focusHit = focus ? store.history.find((h) => h.subject === focus.sid && focusLabels.has(h.label) &&
+      dayKey(h.t) === today && answeredIn(h) * 2 >= (+h.total || 0)) : null;
+    const focusOk = !!focusHit;
     const quests = [
+      ...(focus ? [{ name: DAILY_FOCUS.name, sub: focusHit ? focusHit.label : focus.set.label, ok: focusOk, prog: focusOk ? "1/1" : "0/1", pct: focusOk ? 1 : 0, href: focus.href, main: true }] : []),
       { name: `ทำโจทย์ให้ครบ ${DAILY_GOAL} ข้อ`, ok: st.todayQ >= DAILY_GOAL, prog: `${Math.min(st.todayQ, DAILY_GOAL)}/${DAILY_GOAL}`, pct: Math.min(1, st.todayQ / DAILY_GOAL) },
       { name: "จำลองสอบจับเวลา 1 ชุด (ตอบอย่างน้อยครึ่งชุด)", ok: st.todayExam, prog: st.todayExam ? "1/1" : "0/1", pct: st.todayExam ? 1 : 0 },
       { name: "ทบทวนข้อที่พลาด 1 รอบ", ok: st.todayWrong, prog: st.todayWrong ? "1/1" : "0/1", pct: st.todayWrong ? 1 : 0,
@@ -1027,7 +1198,8 @@
           ${missionTop}
           <p class="mission-sub">เลือกด่านตามวิชา ทำโจทย์ แล้วกลับมา<span class="nowrap">ทบทวนข้อที่พลาด</span></p>
           <div class="actions">
-            ${weakest ? `<a class="btn" href="#/s/${weakest.id}">เริ่มฝึก ${esc(weakest.name)}</a>` : ""}
+            ${focus ? `<a class="btn" href="${focus.href}">เริ่มฝึก ${esc(subjName(focus.sid))}</a>`
+              : weakest ? `<a class="btn" href="#/s/${weakest.id}">เริ่มฝึก ${esc(weakest.name)}</a>` : ""}
             ${wrongTotal ? `<a class="btn ghost" href="#/weak">ทบทวนข้อที่พลาด ${wrongTotal} ข้อ</a>` : ""}
           </div>
         </div>
@@ -1036,9 +1208,9 @@
       <section class="block quests" aria-labelledby="q-h">
         <h2 id="q-h">ภารกิจวันนี้</h2>
         <ul class="quest-list">${quests.map((q) => `
-          <li class="${q.ok ? "ok" : ""}">
+          <li class="${q.ok ? "ok" : ""}${q.main ? " main" : ""}">
             <span class="qbox" aria-hidden="true">${q.ok ? "✓" : ""}</span>
-            <span class="qname">${q.href && !q.ok ? `<a href="${q.href}">${esc(q.name)}</a>` : esc(q.name)}</span>
+            <span class="qname">${q.href && !q.ok ? `<a href="${q.href}">${esc(q.name)}</a>` : esc(q.name)}${q.sub ? `<small>${esc(q.sub)}</small>` : ""}</span>
             <span class="qprog px"><span aria-hidden="true">${q.prog}</span><span class="sr-only">${q.ok ? "สำเร็จแล้ว" : `ทำแล้ว ${q.prog}`}</span></span>
             <span class="quest-bar" aria-hidden="true"><span style="width:${q.pct * 100}%"></span></span>
           </li>`).join("")}
@@ -1046,19 +1218,13 @@
       </section>
 
       <section class="block" aria-labelledby="st-h">
-        <h2 id="st-h">เลือกด่าน ${subs.length} วิชา</h2>
-        <ul class="stages">${subs.map((s) => {
-          const res = resumable(s.id);
-          return `
-          <li><a class="stage" href="#/s/${s.id}" style="--c:${SERIES[s.id]}">
-            <span class="cube" aria-hidden="true"><span>${GLYPH[s.id] || ""}</span></span>
-            ${res ? `<span class="resume-badge">ทำต่อ</span>` : ""}
-            <span class="stage-name">${esc(s.name)}</span>
-            <span class="stage-meta">ผ่าน ${s.m.ok}/${s.m.total} ข้อ${s.m.wrong ? ` <em>พลาด ${s.m.wrong}</em>` : ""}</span>
-            <span class="meter" aria-hidden="true"><span style="width:${s.m.pct * 100}%"></span></span>
-          </a></li>`;
+        <h2 id="st-h">เลือกด่าน</h2>
+        ${SCHOOLS.map((sc) => {
+          const list = subs.filter((s) => s.school === sc.id);
+          if (!list.length) return "";
+          return `<h3 class="school-h"><a href="#/school/${sc.id}">${esc(sc.name)}</a>${sc.id === "samsen" && exam && /สามเสน/.test(exam.name) ? ` <span class="now-tag">สนามถัดไป</span>` : ""}</h3>
+          <ul class="stages${list.some((s) => bank(s.id).sets.length) ? " featured" : ""}">${list.map((s) => stageCard(s)).join("")}</ul>`;
         }).join("")}
-        </ul>
         <p class="more"><a href="#/weak">ฝึกจุดอ่อน</a> <a href="#/scores">ดูผลสอบจริงและกราฟ</a></p>
       </section>
 
@@ -1243,18 +1409,21 @@
     let parts;
     try { parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent); }
     catch { parts = []; }
-    const [a, b, c, d] = parts;
-    const VIEWS = { s: "subject", restart: "quiz", quiz: "quiz", result: "result", notes: "notes", scores: "scores", weak: "weak" };
+    const [a, b, c, d, e] = parts;
+    const VIEWS = { s: "subject", school: "subject", restart: "quiz", quiz: "quiz", result: "result", notes: "notes", scores: "scores", weak: "weak" };
     app.dataset.view = VIEWS[a] || "base";
+    document.documentElement.dataset.view = app.dataset.view; // ให้ CSS ซ่อนแถบโรงเรียนบนมือถือตอนทำข้อสอบ
     try {
       if (a === "quiz") {
         if (c === "topic") startQuiz(b, "topic", d, "practice");
+        else if (c === "set") startQuiz(b, "set", d, e);
         else startQuiz(b, c, null, d);
       } else if (a === "restart") restart(b);
       else if (a === "result") viewResult();
       else if (a === "notes") viewNote(b, c);
       else if (a === "scores") viewScores();
       else if (a === "weak") viewWeak();
+      else if (a === "school") viewSchool(b);
       else if (a === "s") viewHome(b || defaultSubject());
       else viewBase();
     } catch (e) {
