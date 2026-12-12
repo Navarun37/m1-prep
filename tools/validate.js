@@ -3,9 +3,9 @@
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const root = path.join(__dirname, "..");
 const dir = path.join(root, "data");
-const SUBJECTS = ["thai", "math", "sci", "eng", "soc", "ss-eng"]; // ต้องตรงกับ SUBJECTS ใน app.js
+const SUBJECTS = ["thai", "math", "sci", "eng", "soc", "ss-eng", "ss-soc"]; // ต้องตรงกับ SUBJECTS ใน app.js
 // คลังที่แบ่งเป็นชุดตามปี: ทุกข้อต้องมี set ที่อยู่ใน sets ของคลังนั้น และ id ต้องขึ้นต้นด้วย prefix-<set>-
-const SET_BANKS = { "ss-eng": { prefix: "ss-en-" } };
+const SET_BANKS = { "ss-eng": { prefix: "ss-en-" }, "ss-soc": { prefix: "ss-so-" } };
 
 let errors = 0, warnings = 0;
 const err = (m) => { console.error("✗ " + m); errors++; };
@@ -111,6 +111,7 @@ for (const [sid, b] of Object.entries(BANK)) {
     else checkHtml(`${at} explain`, q.explain);
   });
   if (!b.questions.length) warn(`${sid}: ยังไม่มีข้อสอบ`);
+  if (b.note != null) { if (typeof b.note !== "string") err(`${sid}: note ต้องเป็นข้อความ (HTML)`); else checkHtml(`${sid} note`, b.note); }
   if (SET_BANKS[sid]) {
     const sets = Array.isArray(b.sets) ? b.sets : [];
     if (!sets.length) err(`${sid}: ต้องมี sets (รายการชุดข้อสอบ)`);

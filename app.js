@@ -15,8 +15,9 @@
     { id: "sci", name: "วิทยาศาสตร์", school: "dekd", real: true },
     { id: "eng", name: "ภาษาอังกฤษ", school: "dekd", real: true },
     { id: "soc", name: "สังคมศึกษา", school: "dekd", real: true },
-    { id: "ss-eng", name: "อังกฤษ แนวสามเสน", short: "ภาษาอังกฤษ", school: "samsen", file: "samsen-eng",
-      realNote: "สนามจริงของน้องคือ <b>สามเสน ห้องปกติ</b> ข้อสอบอังกฤษ 25 ข้อ (ข้อ 96–120 ในกระดาษคำตอบ) ฝึกชุดห้องปกติก่อน ชุดห้องพิเศษไว้ท้าทายตัวเอง" }
+    // ข้อความแนะนำบนหน้าวิชา: ใส่ note (HTML) ไว้ในไฟล์คลังข้อสอบ เช่น window.BANK["ss-soc"].note
+    { id: "ss-eng", name: "อังกฤษ แนวสามเสน", short: "ภาษาอังกฤษ", school: "samsen", file: "samsen-eng" },
+    { id: "ss-soc", name: "สังคม แนวสามเสน", short: "สังคมศึกษา", school: "samsen", file: "samsen-soc" }
   ];
   const SUBJECT_IDS = new Set(SUBJECTS.map((s) => s.id));
   const REAL_SUBJECTS = SUBJECTS.filter((s) => s.real);
@@ -150,6 +151,7 @@
             name: typeof raw.name === "string" && raw.name ? raw.name : subjName(sid),
             questions,
             sets,
+            note: typeof raw.note === "string" ? raw.note : "",
             byId: new Map(questions.map((q) => [q.id, q]))
           };
         }
@@ -408,7 +410,7 @@
     app.innerHTML = `
       <p class="backlink"><a href="#/">← ฐานทัพ</a>${schoolOf((subjOf(sid) || {}).school) && subjectsOf(subjOf(sid).school).length > 1 ? `<span class="crumb-sep" aria-hidden="true">/</span><a href="#/school/${subjOf(sid).school}">${esc(schoolOf(subjOf(sid).school).name)}</a>` : ""}</p>
       <h1 class="stage-title" style="--c:${SERIES[sid]}"><span class="cube sm" aria-hidden="true"><span>${GLYPH[sid] || ""}</span></span>${subjOf(sid).school === "dekd" ? `ด่าน${esc(b.name)}` : `<span>ด่าน${esc((schoolOf(subjOf(sid).school) || {}).name || "")}<small class="stage-sub">${esc(subjOf(sid).short || b.name)}</small></span>`}</h1>
-      ${subjOf(sid).realNote ? `<p class="real-note">${subjOf(sid).realNote}</p>` : ""}
+      ${b.note ? `<p class="real-note">${b.note}</p>` : ""}
       ${exam ? `
       <div class="countdown">
         <span class="days">${exam.days === 0 ? "วันนี้" : exam.days}</span>
@@ -491,7 +493,8 @@
       <p class="backlink"><a href="#/">← ฐานทัพ</a></p>
       <h1 class="page-title">${esc(sc.name)}</h1>
       ${id === "dekd" ? `<p class="lede">คลังโจทย์แนว Dek-D Pre-test (อิงแนวสอบเข้า ม.1 โรงเรียนชั้นนำ) ครบ 5 วิชา เลือกวิชาที่จะฝึก</p>` : ""}
-      ${subs.length ? `<ul class="stages">${subs.map((s) => stageCard({ ...s, m: mastery(s.id) })).join("")}</ul>`
+      ${id === "samsen" ? `<p class="lede">แนวข้อสอบ Pre-Test สามเสนวิทยาลัย แต่ละวิชาแบ่งเป็นชุด ทำแบบจำลองสอบจับเวลาได้ เลือกวิชาที่จะฝึก</p>` : ""}
+      ${subs.length ? `<ul class="stages${subs.some((s) => bank(s.id).sets.length) ? " featured" : ""}">${subs.map((s) => stageCard({ ...s, m: mastery(s.id) })).join("")}</ul>`
         : `<p class="empty">ยังไม่มีข้อสอบของโรงเรียนนี้</p>`}`;
   }
 
@@ -752,7 +755,7 @@
   }
 
   // ---------- ผลสอบจริง (คะแนนที่เคยสอบ + กราฟรวม) ----------
-  const SERIES = { thai: "#257de0", math: "#f47230", sci: "#00b894", eng: "#f2a600", soc: "#ee7fac", "ss-eng": "#e8455a" };
+  const SERIES = { thai: "#257de0", math: "#f47230", sci: "#00b894", eng: "#f2a600", soc: "#ee7fac", "ss-eng": "#e8455a", "ss-soc": "#d46bd9" };
   const FULL = { thai: 50, math: 120, sci: 120, eng: 60, soc: 50 };
   const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const isDate = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -1015,7 +1018,7 @@
     { id: "tkd", name: "เรียนเทควันโด", icon: "★" },
     { id: "game", name: "เล่นเกม", icon: "▶" }
   ];
-  const GLYPH = { thai: "ก", math: "π", sci: "ว", eng: "A", soc: "◎", "ss-eng": "S" };
+  const GLYPH = { thai: "ก", math: "π", sci: "ว", eng: "A", soc: "◎", "ss-eng": "S", "ss-soc": "ส" };
   const XP_PER_LEVEL = 500;
   const DAILY_GOAL = 20;
   // ---------- ตัวละคร: ภาพพิกเซลของ OREW และพี่สาว (assets/*.png วาดโดยครอบครัว ไม่ใช่รูปถ่าย) ----------

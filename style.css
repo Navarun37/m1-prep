@@ -1345,7 +1345,7 @@ html[data-view="quiz"] .sch-chips, html[data-view="result"] .sch-chips { display
 .school-h a { color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; min-height: 36px; }
 .school-h a:hover { color: var(--lime); }
 .block .school-h:first-of-type { margin-top: 4px; }
-.stages.featured { grid-template-columns: minmax(0, 1fr); }
+.stages.featured { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18em), 1fr)); }
 .stage.wide { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 0; padding: 12px 14px; border-color: var(--c); box-shadow: 4px 4px 0 #0b0612; }
 .stage.wide .stage-text { flex: 1 1 10em; min-width: 0; display: flex; flex-direction: column; }
 .stage.wide .meter { flex: 1 1 100%; margin-top: 4px; }
