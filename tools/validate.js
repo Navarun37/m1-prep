@@ -3,9 +3,9 @@
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const root = path.join(__dirname, "..");
 const dir = path.join(root, "data");
-const SUBJECTS = ["thai", "math", "sci", "eng", "soc", "ss-eng", "ss-soc"]; // ต้องตรงกับ SUBJECTS ใน app.js
+const SUBJECTS = ["thai", "math", "sci", "eng", "soc", "ss-eng", "ss-soc", "ss-sci"]; // ต้องตรงกับ SUBJECTS ใน app.js
 // คลังที่แบ่งเป็นชุดตามปี: ทุกข้อต้องมี set ที่อยู่ใน sets ของคลังนั้น และ id ต้องขึ้นต้นด้วย prefix-<set>-
-const SET_BANKS = { "ss-eng": { prefix: "ss-en-" }, "ss-soc": { prefix: "ss-so-" } };
+const SET_BANKS = { "ss-eng": { prefix: "ss-en-" }, "ss-soc": { prefix: "ss-so-" }, "ss-sci": { prefix: "ss-sc-" } };
 
 let errors = 0, warnings = 0;
 const err = (m) => { console.error("✗ " + m); errors++; };

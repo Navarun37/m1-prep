@@ -120,7 +120,8 @@ const validAttempt = (h) => isObj(h) && typeof h.subject === "string" && Number.
 const cleanAttempt = (h) => ({ t: Math.round(h.t), subject: h.subject, label: String(h.label || ""), score: h.score, total: h.total, secs: +h.secs || 0,
   ...(Number.isFinite(h.answered) ? { answered: h.answered } : {}) });
 const HISTORY_MAX = 5000; // ต้องตรงกับ app.js (XP/LV คิดจากประวัติ ห้ามตัดจนเลเวลลด)
-const cleanScore = (r) => ({ id: r.id, date: String(r.date), name: String(r.name || "สอบเอง").slice(0, 60), subject: String(r.subject), score: +r.score, full: +r.full });
+const cleanScore = (r) => ({ id: r.id, date: String(r.date), name: String(r.name || "สอบเอง").slice(0, 60), subject: String(r.subject), score: +r.score, full: +r.full,
+  ...(typeof r.school === "string" && /^[a-z]{1,20}$/.test(r.school) ? { school: r.school } : {}) });
 
 // สถิติรายข้อ: เอาของเครื่องที่ตอบข้อนั้นมากครั้งกว่า (ข้อมูลใหม่กว่า)
 // ถ้าเท่ากันต้องตัดสินแบบเดียวกันทุกเครื่อง ไม่อย่างนั้นสองเครื่องจะเขียนทับกันไปมา
