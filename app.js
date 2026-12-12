@@ -16,9 +16,12 @@
     { id: "eng", name: "ภาษาอังกฤษ", school: "dekd", real: true },
     { id: "soc", name: "สังคมศึกษา", school: "dekd", real: true },
     // ข้อความแนะนำบนหน้าวิชา: ใส่ note (HTML) ไว้ในไฟล์คลังข้อสอบ เช่น window.BANK["ss-soc"].note
-    { id: "ss-eng", name: "อังกฤษ แนวสามเสน", short: "ภาษาอังกฤษ", school: "samsen", file: "samsen-eng" },
+    // สามเสน เรียงตามลำดับในข้อสอบจริง: คณิต วิทย์ ไทย สังคม อังกฤษ
+    { id: "ss-math", name: "คณิต แนวสามเสน", short: "คณิตศาสตร์", school: "samsen", file: "samsen-math" },
+    { id: "ss-sci", name: "วิทย์ แนวสามเสน", short: "วิทยาศาสตร์", school: "samsen", file: "samsen-sci" },
+    { id: "ss-thai", name: "ไทย แนวสามเสน", short: "ภาษาไทย", school: "samsen", file: "samsen-thai" },
     { id: "ss-soc", name: "สังคม แนวสามเสน", short: "สังคมศึกษา", school: "samsen", file: "samsen-soc" },
-    { id: "ss-sci", name: "วิทย์ แนวสามเสน", short: "วิทยาศาสตร์", school: "samsen", file: "samsen-sci" }
+    { id: "ss-eng", name: "อังกฤษ แนวสามเสน", short: "ภาษาอังกฤษ", school: "samsen", file: "samsen-eng" }
   ];
   const SUBJECT_IDS = new Set(SUBJECTS.map((s) => s.id));
   const REAL_SUBJECTS = SUBJECTS.filter((s) => s.real);
@@ -502,7 +505,7 @@
       ${rooms.map((r) => `
         <h3 class="room-h">${esc(ROOM_TITLE[r] || (r ? `ห้อง${r}` : "ชุดอื่น ๆ"))}</h3>
         <ul class="set-list">${b.sets.filter((s) => s.room === r).map(card).join("")}</ul>`).join("")}
-      ${b.sets.some((s) => s.mins) ? `<p class="hint">เวลาแนะนำคิดจากเวลาสอบจริง (ห้องปกติสอบ 5 วิชารวม 3 ชั่วโมง ตกวิชาละราว 35 นาที) ถ้าเกินเวลา นาฬิกาจะเปลี่ยนสี แต่ยังทำต่อได้</p>` : ""}`;
+      ${b.sets.some((s) => s.mins) ? `<p class="hint">เวลาแนะนำคิดจากเวลาสอบจริง (ห้องปกติสอบ 5 วิชารวม 3 ชั่วโมง ตกวิชาละราว 30–35 นาที) ถ้าเกินเวลา นาฬิกาจะเปลี่ยนสี แต่ยังทำต่อได้</p>` : ""}`;
   }
 
   // ---------- หน้าโรงเรียน (รวมวิชาของโรงเรียนนั้น) ----------
@@ -823,7 +826,7 @@
   }
 
   // ---------- ผลสอบจริง (คะแนนที่เคยสอบ + กราฟรวม) ----------
-  const SERIES = { thai: "#257de0", math: "#f47230", sci: "#00b894", eng: "#f2a600", soc: "#ee7fac", "ss-eng": "#e8455a", "ss-soc": "#d46bd9", "ss-sci": "#36c2e8" };
+  const SERIES = { thai: "#257de0", math: "#f47230", sci: "#00b894", eng: "#f2a600", soc: "#ee7fac", "ss-eng": "#e8455a", "ss-soc": "#d46bd9", "ss-sci": "#36c2e8", "ss-math": "#ff9f43", "ss-thai": "#6c8cff" };
   const FULL = { thai: 50, math: 120, sci: 120, eng: 60, soc: 50 };
   const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const isDate = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -1199,7 +1202,7 @@
     { id: "tkd", name: "เรียนเทควันโด", icon: "★" },
     { id: "game", name: "เล่นเกม", icon: "▶" }
   ];
-  const GLYPH = { thai: "ก", math: "π", sci: "ว", eng: "A", soc: "◎", "ss-eng": "S", "ss-soc": "ส", "ss-sci": "ว" };
+  const GLYPH = { thai: "ก", math: "π", sci: "ว", eng: "A", soc: "◎", "ss-eng": "S", "ss-soc": "ส", "ss-sci": "ว", "ss-math": "ค", "ss-thai": "ท" };
   const XP_PER_LEVEL = 500;
   const DAILY_GOAL = 20;
   // ---------- ตัวละคร: ภาพพิกเซลของ OREW และพี่สาว (assets/*.png วาดโดยครอบครัว ไม่ใช่รูปถ่าย) ----------
