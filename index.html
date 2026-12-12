@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&family=Mitr:wght@400;500;600&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <a class="skip" href="#app">ข้ามไปที่เนื้อหา</a>
@@ -21,6 +21,7 @@
     <aside class="side">
       <header class="masthead">
         <div class="mast-top">
+          <button type="button" class="menu-btn" id="menu-btn" aria-controls="schools" aria-expanded="false" aria-label="เปิดรายชื่อโรงเรียนและวิชา"><svg viewBox="0 0 12 12" width="22" height="22" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1 2h10v2h-10zM1 5h10v2h-10zM1 8h10v2h-10z"/></svg></button>
           <a class="brand" href="#/" aria-label="พิชิต ม.1 กลับหน้าแรก"><span class="brand-mark"><svg class="brand-pick" viewBox="0 0 14 14" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="#e9eef8" d="M5 2h3v1h-3zM4 3h1v1h-1zM8 3h1v1h-1zM9 4h1v1h-1zM10 5h1v1h-1zM11 6h1v1h-1zM11 7h1v1h-1zM11 8h1v1h-1zM10 9h1v1h-1z"/><path fill="#a669fa" d="M5 3h3v1h-3zM8 4h1v1h-1zM9 5h1v1h-1zM10 6h1v1h-1zM10 7h1v1h-1zM10 8h1v1h-1z"/><path fill="#dfff45" d="M8 5h1v1h-1zM7 6h1v1h-1zM6 7h1v1h-1zM5 8h1v1h-1zM4 9h1v1h-1zM3 10h1v1h-1zM2 11h1v1h-1zM1 12h1v1h-1z"/></svg></span><span class="brand-text">พิชิต <span class="brand-grade">ม.1</span></span></a>
           <div id="account" class="account"></div>
         </div>
@@ -28,6 +29,7 @@
       <nav class="mainnav" aria-label="เมนูหลัก" id="subjects"></nav>
       <nav class="schools" id="schools" aria-label="แนวข้อสอบตามโรงเรียน"></nav>
     </aside>
+    <div class="drawer-scrim" id="drawer-scrim" hidden></div>
     <div class="content">
       <main id="app" class="paper" tabindex="-1">
         <noscript><p>เว็บนี้ต้องเปิด JavaScript ก่อนจึงจะใช้งานได้</p></noscript>
@@ -57,13 +59,13 @@
   <script src="data/notes-eng.js"></script>
   <script src="data/soc.js"></script>
   <script src="data/notes-soc.js"></script>
-  <script src="data/samsen-eng.js?v=11"></script>
-  <script src="data/samsen-soc.js?v=11"></script>
-  <script src="data/notes-samsen-soc.js?v=11"></script>
-  <script src="data/samsen-sci.js?v=11"></script>
-  <script src="data/scores.js?v=11"></script>
-  <script src="app.js?v=11"></script>
-  <script src="firebase-config.js?v=11"></script>
-  <script type="module" src="sync.js?v=11"></script>
+  <script src="data/samsen-eng.js?v=12"></script>
+  <script src="data/samsen-soc.js?v=12"></script>
+  <script src="data/notes-samsen-soc.js?v=12"></script>
+  <script src="data/samsen-sci.js?v=12"></script>
+  <script src="data/scores.js?v=12"></script>
+  <script src="app.js?v=12"></script>
+  <script src="firebase-config.js?v=12"></script>
+  <script type="module" src="sync.js?v=12"></script>
 </body>
 </html>

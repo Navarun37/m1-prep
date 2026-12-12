@@ -28,7 +28,7 @@
   const subjectsOf = (schoolId) => SUBJECTS.filter((s) => s.school === schoolId);
   // ภารกิจวันนี้ + ปุ่ม "เริ่มฝึก" บนฐานทัพ ชี้ไปที่ชุดแรกในรายการที่ยังไม่เคยทำจบ
   // (ทำจบทุกชุดแล้ว → ชุดที่คะแนนดีที่สุดยังต่ำสุด) เปลี่ยนเป้าหมายแค่แก้ค่านี้
-  const DAILY_FOCUS = { sid: "ss-eng", sets: ["69n", "69n2"], mode: "exam", name: "ทำแนวสามเสน อังกฤษ 1 ชุด" };
+  const DAILY_FOCUS = { sid: "ss-sci", sets: ["69n", "69n2"], mode: "exam", name: "ทำแนวสามเสน วิทยาศาสตร์ 1 ชุด" };
   // วันสอบที่รู้แล้ว (เพิ่มได้เรื่อย ๆ) นับถอยหลังจะแสดงสนามที่ใกล้ที่สุดที่ยังไม่ผ่าน note = เวลา/ห้องสอบ (ไม่ใส่ก็ได้)
   const EXAMS = [
     { name: "สอบเข้า ม.1 สามเสนวิทยาลัย", date: "2026-12-13" },
@@ -307,26 +307,45 @@
   }
 
   // ---------- แถบเมนูหลัก + แถบโรงเรียน ----------
-  // active: "home" | "weak" | "scores" | <sid> | "school:<id>"
-  const schoolsNav = document.getElementById("schools");
-  function scrollIntoRow(row) {
-    const a = row && row.querySelector("[aria-current]");
-    if (!a) return;
-    const l = a.offsetLeft - row.offsetLeft, r = l + a.offsetWidth;
-    if (l < row.scrollLeft || r > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, l - 24);
+  // active: "home" | "weak" | "bank" | "notes" | "scores" | <sid> | "school:<id>"
+  // มือถือ: ปุ่ม ☰ เปิดแถบรายชื่อโรงเรียน/วิชาจากด้านซ้าย (จอกว้างแถบนี้อยู่ในแถบข้างตลอด)
+  const menuBtn = document.getElementById("menu-btn"), scrim = document.getElementById("drawer-scrim");
+  const drawerOpen = () => document.documentElement.classList.contains("drawer-open");
+  function setDrawer(open, { focus = true } = {}) {
+    if (!menuBtn || open === drawerOpen()) return;
+    document.documentElement.classList.toggle("drawer-open", open);
+    menuBtn.setAttribute("aria-expanded", String(open));
+    menuBtn.setAttribute("aria-label", open ? "ปิดรายชื่อโรงเรียนและวิชา" : "เปิดรายชื่อโรงเรียนและวิชา");
+    if (scrim) scrim.hidden = !open;
+    if (!focus) return;
+    if (open) { const a = schoolsNav && (schoolsNav.querySelector("[aria-current]") || schoolsNav.querySelector("a")); if (a) a.focus(); }
+    else menuBtn.focus();
   }
+  if (menuBtn) {
+    menuBtn.addEventListener("click", () => setDrawer(!drawerOpen()));
+    if (scrim) scrim.addEventListener("click", () => setDrawer(false));
+    // กดลิงก์ในแถบ (รวมลิงก์ของหน้าที่เปิดอยู่ ซึ่งไม่เกิด hashchange) → ปิดแถบ
+    document.addEventListener("click", (e) => { if (drawerOpen() && e.target.closest && e.target.closest("#schools a")) setDrawer(false, { focus: false }); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && drawerOpen()) setDrawer(false); });
+    window.addEventListener("hashchange", () => setDrawer(false, { focus: false }));
+    window.matchMedia("(min-width: 1024px)").addEventListener("change", (m) => { if (m.matches) setDrawer(false, { focus: false }); });
+  }
+  const schoolsNav = document.getElementById("schools");
   // ไอคอนพิกเซลของเมนูหลัก (วาดเอง 12×12 ช่อง)
   const TAB_ICON = {
     home: "M6 1h1v1h1v1h1v1h1v1h1v1h1v1h-1v5h-3v-3h-3v3h-3v-5h-1v-1h1v-1h1v-1h1v-1h1v-1h1z",
-    weak: "M5 0h2v2h-2zM5 10h2v2h-2zM0 5h2v2h-2zM10 5h2v2h-2zM3 2h6v1h1v6h-1v1h-6v-1h-1v-6h1zM4 4v4h4v-4zM5 5h2v2h-2z",
+    bank: "M1 1h10v3h-10zM2 5h8v6h-8zM4 6v2h4v-2z",
     notes: "M1 1h4v1h1v1h1v-1h1v-1h4v10h-4v1h-4v-1h-4zM2 2v8h3v-7h-1v-1zM7 3v7h3v-8h-2v1z",
     scores: "M2 0h8v1h2v3h-1v1h-1v1h-1v1h-2v2h2v1h1v2h-8v-2h1v-1h2v-2h-2v-1h-1v-1h-1v-1h-1v-3h2zM1 2v1h1v-1zM10 2v1h1v-1z"
   };
-  const TABS = [["home", "#/", "หน้าแรก"], ["weak", "#/weak", "ฝึกจุดอ่อน"], ["notes", "#/notes", "สรุปเนื้อหา"], ["scores", "#/scores", "ผลสอบ"]];
+  const TABS = [["home", "#/", "หน้าแรก"], ["bank", "#/bank", "คลังข้อสอบ"], ["notes", "#/notes", "สรุปเนื้อหา"], ["scores", "#/scores", "ผลสอบ"]];
   function renderNav(active) {
     const cur = (k) => (k === active ? ' aria-current="page"' : "");
     // เปิดสรุปของวิชาใดก็ตาม ให้แท็บ "สรุปเนื้อหา" ติดไฟ
-    const tab = /^#\/notes(\/|$)/.test(location.hash) ? "notes" : TABS.some(([k]) => k === active) ? active : "home"; // หน้าโรงเรียน/วิชา/ข้อสอบ แยกมาจากหน้าแรก
+    // หน้าโรงเรียน/วิชา/ข้อสอบ อยู่ใต้ "คลังข้อสอบ" ส่วนหน้าฝึกจุดอ่อนเข้าจากหน้าแรก
+    const tab = /^#\/notes(\/|$)/.test(location.hash) ? "notes"
+      : TABS.some(([k]) => k === active) ? active
+      : subjOf(active) || String(active).startsWith("school:") ? "bank" : "home";
     nav.innerHTML = TABS.map(([k, href, label]) =>
       `<a href="${href}" class="tab tab-${k}"${k === tab ? ' aria-current="page"' : ""}>` +
       `<svg viewBox="0 0 12 12" width="22" height="22" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="${TAB_ICON[k]}"/></svg>` +
@@ -343,17 +362,8 @@
         <a class="sch-link" href="#/school/${sc.id}"${schCur(sc.id)}>${esc(sc.name)}</a>
         <ul class="sch-subs">${subjectsOf(sc.id).map((s) => `<li>${subLink(s, "sub-link")}</li>`).join("")}</ul>
       </li>`).join("");
-    const chips = visible.map((sc) => `<a class="chip sch-chip" href="#/school/${sc.id}"${schCur(sc.id)}>${esc(sc.short || sc.name)}</a>`).join("");
-    const subChips = activeSchool && subjectsOf(activeSchool).length > 1
-      ? subjectsOf(activeSchool).map((s) => subLink(s, "chip sub-chip")).join("") : "";
     schoolsNav.innerHTML = `
-      <div class="sch-tree"><p class="sch-h" aria-hidden="true">แนวข้อสอบ</p><ul class="sch-list">${tree}</ul></div>
-      <div class="sch-chips">
-        <div class="chip-row">${chips}</div>
-        ${subChips ? `<div class="chip-row subs">${subChips}</div>` : ""}
-      </div>`;
-    schoolsNav.classList.toggle("ctx", !!activeSchool); // มือถือ: โชว์ชิปโรงเรียนเฉพาะตอนอยู่ในหน้าโรงเรียน/วิชา
-    schoolsNav.querySelectorAll(".chip-row").forEach(scrollIntoRow);
+      <div class="sch-tree"><p class="sch-h">แนวข้อสอบตามโรงเรียน</p><ul class="sch-list">${tree}</ul></div>`;
   }
 
   // ---------- หน้าแรกของวิชา ----------
@@ -421,7 +431,7 @@
     ).join("");
 
     app.innerHTML = `
-      <p class="backlink"><a href="#/">← หน้าแรก</a>${schoolOf((subjOf(sid) || {}).school) && subjectsOf(subjOf(sid).school).length > 1 ? `<span class="crumb-sep" aria-hidden="true">/</span><a href="#/school/${subjOf(sid).school}">${esc(schoolOf(subjOf(sid).school).name)}</a>` : ""}</p>
+      <p class="backlink"><a href="#/bank">← คลังข้อสอบ</a>${schoolOf((subjOf(sid) || {}).school) && subjectsOf(subjOf(sid).school).length > 1 ? `<span class="crumb-sep" aria-hidden="true">/</span><a href="#/school/${subjOf(sid).school}">${esc(schoolOf(subjOf(sid).school).name)}</a>` : ""}</p>
       <h1 class="stage-title" style="--c:${SERIES[sid]}"><span class="cube sm" aria-hidden="true"><span>${GLYPH[sid] || ""}</span></span>${subjOf(sid).school === "dekd" ? `ด่าน${esc(b.name)}` : `<span>ด่าน${esc((schoolOf(subjOf(sid).school) || {}).name || "")}<small class="stage-sub">${esc(subjOf(sid).short || b.name)}</small></span>`}</h1>
       ${b.note ? `<p class="real-note">${b.note}</p>` : ""}
       ${exam ? `
@@ -503,12 +513,26 @@
     if (subs.length === 1) return go(`#/s/${subs[0].id}`);
     renderNav(`school:${id}`);
     app.innerHTML = `
-      <p class="backlink"><a href="#/">← หน้าแรก</a></p>
+      <p class="backlink"><a href="#/bank">← คลังข้อสอบ</a></p>
       <h1 class="page-title">${esc(sc.name)}</h1>
       ${id === "dekd" ? `<p class="lede">คลังโจทย์แนว Dek-D Pre-test (อิงแนวสอบเข้า ม.1 โรงเรียนชั้นนำ) ครบ 5 วิชา เลือกวิชาที่จะฝึก</p>` : ""}
       ${id === "samsen" ? `<p class="lede">แนวข้อสอบ Pre-Test สามเสนวิทยาลัย แต่ละวิชาแบ่งเป็นชุด ทำแบบจำลองสอบจับเวลาได้ เลือกวิชาที่จะฝึก</p>` : ""}
       ${subs.length ? `<ul class="stages${subs.some((s) => bank(s.id).sets.length) ? " featured" : ""}">${subs.map((s) => stageCard({ ...s, m: mastery(s.id) })).join("")}</ul>`
         : `<p class="empty">ยังไม่มีข้อสอบของโรงเรียนนี้</p>`}`;
+  }
+
+  // ---------- แท็บ "คลังข้อสอบ": ทุกโรงเรียน ทุกวิชา ในหน้าเดียว ----------
+  function viewBank() {
+    renderNav("bank");
+    const groups = SCHOOLS.map((sc) => ({ sc, subs: subjectsOf(sc.id).filter((s) => bank(s.id)) })).filter((g) => g.subs.length);
+    app.innerHTML = `
+      <h1 class="page-title">คลังข้อสอบ</h1>
+      <p class="lede">เลือกโรงเรียนแล้วเลือกวิชาที่จะฝึก บนมือถือกดปุ่ม <span class="nowrap">☰ มุมซ้ายบน</span> เปิดรายชื่อโรงเรียนได้จากทุกหน้า</p>
+      ${groups.map(({ sc, subs }) => `
+        <section class="bank-school" aria-labelledby="bk-${sc.id}">
+          <h2 id="bk-${sc.id}"><a href="#/school/${sc.id}">${esc(sc.name)}</a></h2>
+          <ul class="stages${subs.some((s) => bank(s.id).sets.length) ? " featured" : ""}">${subs.map((s) => stageCard({ ...s, m: mastery(s.id) })).join("")}</ul>
+        </section>`).join("") || `<p class="empty">ยังไม่มีข้อสอบ</p>`}`;
   }
 
   // ---------- ทำข้อสอบ ----------
@@ -1360,7 +1384,7 @@
           <div class="actions">
             ${focus ? `<a class="btn" href="${focus.href}">เริ่มฝึก ${esc(subjName(focus.sid))}</a>`
               : weakest ? `<a class="btn" href="#/s/${weakest.id}">เริ่มฝึก ${esc(weakest.name)}</a>` : ""}
-            ${wrongTotal ? `<a class="btn ghost" href="#/weak">ทบทวนข้อที่พลาด ${wrongTotal} ข้อ</a>` : ""}
+            <a class="btn ghost" href="#/weak">ฝึกจุดอ่อน${wrongTotal ? ` (พลาด ${wrongTotal} ข้อ)` : ""}</a>
           </div>
         </div>
       </section>
@@ -1570,7 +1594,7 @@
     try { parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent); }
     catch { parts = []; }
     const [a, b, c, d, e] = parts;
-    const VIEWS = { s: "subject", school: "subject", restart: "quiz", quiz: "quiz", result: "result", notes: "notes", scores: "scores", weak: "weak" };
+    const VIEWS = { s: "subject", school: "subject", bank: "subject", restart: "quiz", quiz: "quiz", result: "result", notes: "notes", scores: "scores", weak: "weak" };
     app.dataset.view = VIEWS[a] || "base";
     document.documentElement.dataset.view = app.dataset.view; // ให้ CSS ซ่อนแถบโรงเรียนบนมือถือตอนทำข้อสอบ
     try {
@@ -1583,6 +1607,7 @@
       else if (a === "notes") b ? viewNote(b, c) : viewLibrary();
       else if (a === "scores") viewScores();
       else if (a === "weak") viewWeak();
+      else if (a === "bank") viewBank();
       else if (a === "school") viewSchool(b);
       else if (a === "s") viewHome(b || defaultSubject());
       else viewBase();

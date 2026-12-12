@@ -1258,27 +1258,46 @@ u { text-decoration-color: var(--purple); text-decoration-thickness: 2px; text-u
 .prof-form .actions { margin-top: 16px; }
 
 /* ---------- แถบโรงเรียน: คอลัมน์ซ้ายบนจอกว้าง / แถวชิปบนมือถือ ---------- */
-.schools { max-width: 980px; margin: 0 auto; padding: 0 16px; }
-.sch-tree { display: none; }
-.sch-chips { display: grid; gap: 6px; padding: 2px 0 6px; }
-.chip-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 4px; min-width: 0; }
-.chip-row::-webkit-scrollbar { display: none; }
-.chip {
-  flex: none;
-  display: inline-flex; align-items: center;
-  min-height: 40px; padding: 4px 12px;
-  background: #1b1028; border: 2px dashed #5b3f78;
-  color: var(--sub); text-decoration: none;
-  font: 500 15px/1.2 var(--hand); white-space: nowrap;
+/* มือถือ/แท็บเล็ต: รายชื่อโรงเรียนเป็นแถบเลื่อนออกจากซ้าย เปิดด้วยปุ่ม ☰ */
+.menu-btn {
+  display: grid; place-items: center; flex: none;
+  width: 44px; height: 44px; padding: 0;
+  background: #25183d; border: 2px solid #644489; color: var(--ink);
+  box-shadow: 3px 3px 0 #0b0612; cursor: pointer;
 }
-.chip:hover { color: var(--ink); border-color: var(--purple); }
-.chip[aria-current] { border-style: solid; border-color: var(--purple); background: #2c1a44; color: var(--ink); }
-.chip[aria-current="page"].sub-chip, .sch-chip[aria-current="page"] { background: var(--purple-d); border-color: var(--purple); color: #fff; }
-.sub-chip { border-style: solid; border-color: #4c325f; }
-.sub-chip::before { content: ""; width: 10px; height: 10px; margin-right: 8px; background: var(--c); flex: none; }
-.chip-row.subs { padding-left: 14px; flex-wrap: wrap; } /* วิชาของโรงเรียนขึ้นบรรทัดใหม่ได้ จอแคบเห็นครบทุกวิชา */
-html[data-view="quiz"] .sch-chips, html[data-view="result"] .sch-chips, html[data-view="notes"] .sch-chips { display: none; }
-.schools:not(.ctx) .sch-chips { display: none; }
+.menu-btn:hover, .menu-btn[aria-expanded="true"] { border-color: var(--lime); color: var(--lime); }
+.mast-top .brand { margin-right: auto; }
+.schools {
+  position: fixed; top: 0; bottom: 0; left: 0; z-index: 40;
+  width: min(300px, 86vw); overflow-y: auto; overscroll-behavior: contain;
+  padding: 18px 12px calc(18px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: #170d24; border-right: 3px solid var(--purple-d); box-shadow: 6px 0 0 #0b0612;
+  transform: translateX(-110%); visibility: hidden;
+  transition: transform .18s steps(4), visibility 0s .18s;
+}
+.drawer-open .schools { transform: none; visibility: visible; transition: transform .18s steps(4); }
+.drawer-scrim { position: fixed; inset: 0; z-index: 35; background: rgba(8, 3, 12, .72); }
+.drawer-scrim[hidden] { display: none; }
+.sch-tree { padding: 12px 10px; background: var(--panel); border: 2px solid var(--line); box-shadow: 4px 4px 0 #0b0612; }
+.sch-h { margin: 0 0 6px; color: var(--sub); font: 400 12px/1.4 var(--pxf); letter-spacing: .08em; }
+.sch-list, .sch-subs { list-style: none; margin: 0; padding: 0; }
+.sch + .sch { margin-top: 8px; padding-top: 8px; border-top: 2px dashed #3a2850; }
+.sch-link {
+  display: flex; align-items: center; min-height: 44px; padding: 4px 10px;
+  color: var(--ink); text-decoration: none; font: 500 16px/1.3 var(--hand);
+  border: 2px solid transparent;
+}
+.sch-link:hover { border-color: var(--purple); }
+.sch-link[aria-current] { background: #2c1a44; border-color: var(--purple); }
+.sch-link[aria-current="page"] { background: var(--lime); border-color: var(--lime); color: #1d220c; }
+.sch-subs { margin: 4px 0 0 12px; display: grid; gap: 2px; }
+.sub-link {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 8px;
+  color: var(--sub); text-decoration: none; font-size: 15px; border-left: 3px solid transparent;
+}
+.sub-link::before { content: ""; width: 10px; height: 10px; flex: none; background: var(--c); }
+.sub-link:hover { color: var(--ink); border-left-color: var(--c); }
+.sub-link[aria-current="page"] { color: var(--ink); background: #2a1a3d; border-left-color: var(--lime); font-weight: 600; }
 @media (min-width: 1024px) {
   body { padding-bottom: 0; }
   .shell { display: grid; grid-template-columns: 252px minmax(0, 1fr); align-items: start; min-height: 100vh; }
@@ -1300,28 +1319,8 @@ html[data-view="quiz"] .sch-chips, html[data-view="result"] .sch-chips, html[dat
   .content > .paper { margin-left: auto; margin-right: auto; }
   .content > .paper[data-view="base"], .content > .paper[data-view="subject"], .content > .paper[data-view="weak"] { max-width: 1040px; }
   .foot { max-width: 1040px; }
-  .schools { max-width: none; margin: 0; padding: 0; }
-  .sch-chips { display: none; }
-  .sch-tree { display: block; padding: 12px 10px; background: var(--panel); border: 2px solid var(--line); box-shadow: 4px 4px 0 #0b0612; }
-  .sch-h { margin: 0 0 6px; color: var(--sub); font: 400 12px/1.4 var(--pxf); letter-spacing: .08em; }
-  .sch-list, .sch-subs { list-style: none; margin: 0; padding: 0; }
-  .sch + .sch { margin-top: 8px; padding-top: 8px; border-top: 2px dashed #3a2850; }
-  .sch-link {
-    display: flex; align-items: center; min-height: 44px; padding: 4px 10px;
-    color: var(--ink); text-decoration: none; font: 500 16px/1.3 var(--hand);
-    border: 2px solid transparent;
-  }
-  .sch-link:hover { border-color: var(--purple); }
-  .sch-link[aria-current] { background: #2c1a44; border-color: var(--purple); }
-  .sch-link[aria-current="page"] { background: var(--lime); border-color: var(--lime); color: #1d220c; }
-  .sch-subs { margin: 4px 0 0 12px; display: grid; gap: 2px; }
-  .sub-link {
-    display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 8px;
-    color: var(--sub); text-decoration: none; font-size: 15px; border-left: 3px solid transparent;
-  }
-  .sub-link::before { content: ""; width: 10px; height: 10px; flex: none; background: var(--c); }
-  .sub-link:hover { color: var(--ink); border-left-color: var(--c); }
-  .sub-link[aria-current="page"] { color: var(--ink); background: #2a1a3d; border-left-color: var(--lime); font-weight: 600; }
+  .menu-btn, .drawer-scrim { display: none; }
+  .schools { position: static; z-index: auto; width: auto; overflow: visible; padding: 0; background: none; border: 0; box-shadow: none; transform: none; visibility: visible; transition: none; }
 }
 
 /* ---------- โจทย์แนวสามเสน: คำสั่งของตอน + ส่วนที่ขีดเส้นใต้ ---------- */
@@ -1392,7 +1391,7 @@ html[data-view="quiz"] .sch-chips, html[data-view="result"] .sch-chips, html[dat
 
 @media print {
   body { background: #fff; color: #000; }
-  .mainnav, .schools, .foot, .actions, .qnav, .account { display: none; }
+  .mainnav, .schools, .menu-btn, .foot, .actions, .qnav, .account { display: none; }
   .paper, .paper[data-view] { background: #fff; box-shadow: none; border: 0; color: #000; }
 }
 /* อินโฟกราฟิกในสรุปเนื้อหา: เต็มกว้าง ไม่เว้นขอบ */
@@ -1412,3 +1411,8 @@ html[data-view="quiz"] .sch-chips, html[data-view="result"] .sch-chips, html[dat
 .lib-card img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; object-position: top; border-bottom: 2px solid #281a31; }
 .lib-card span { padding: 8px 10px 10px; font: 500 15px/1.35 var(--hand); }
 .lib-card:hover { border-color: var(--purple-d); box-shadow: 4px 4px 0 var(--purple); }
+
+/* คลังข้อสอบ */
+.bank-school h2 a { color: inherit; text-decoration: none; }
+.bank-school h2 a:hover { text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { .schools, .drawer-open .schools { transition: none; } }
