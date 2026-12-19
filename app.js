@@ -4,6 +4,7 @@
   // แนวข้อสอบแยกตามโรงเรียน (แถบด้านข้าง) เพิ่มโรงเรียนใหม่: ใส่ที่นี่ แล้วเพิ่มวิชาใน SUBJECTS ที่มี school ตรงกัน
   // เช่น { id: "bodin", name: "บดินทรเดชา", short: "บดินทร" } / { id: "horwang", name: "หอวัง", short: "หอวัง" }
   const SCHOOLS = [
+    { id: "bodin", name: "บดินทรเดชา", short: "บดินทร" },
     { id: "samsen", name: "สามเสนวิทยาลัย", short: "สามเสน" },
     { id: "dekd", name: "แนว Dek-D Pre-test", short: "แนว Dek-D" }
   ];
@@ -21,7 +22,12 @@
     { id: "ss-sci", name: "วิทย์ แนวสามเสน", short: "วิทยาศาสตร์", school: "samsen", file: "samsen-sci" },
     { id: "ss-thai", name: "ไทย แนวสามเสน", short: "ภาษาไทย", school: "samsen", file: "samsen-thai" },
     { id: "ss-soc", name: "สังคม แนวสามเสน", short: "สังคมศึกษา", school: "samsen", file: "samsen-soc" },
-    { id: "ss-eng", name: "อังกฤษ แนวสามเสน", short: "ภาษาอังกฤษ", school: "samsen", file: "samsen-eng" }
+    { id: "ss-eng", name: "อังกฤษ แนวสามเสน", short: "ภาษาอังกฤษ", school: "samsen", file: "samsen-eng" },
+    { id: "bd-thai", name: "ไทย แนวบดินทร", short: "ภาษาไทย", school: "bodin", file: "bodin-thai" },
+    { id: "bd-soc", name: "สังคม แนวบดินทร", short: "สังคมศึกษา", school: "bodin", file: "bodin-soc" },
+    { id: "bd-math", name: "คณิต แนวบดินทร", short: "คณิตศาสตร์", school: "bodin", file: "bodin-math" },
+    { id: "bd-sci", name: "วิทย์ แนวบดินทร", short: "วิทยาศาสตร์", school: "bodin", file: "bodin-sci" },
+    { id: "bd-eng", name: "อังกฤษ แนวบดินทร", short: "ภาษาอังกฤษ", school: "bodin", file: "bodin-eng" }
   ];
   const SUBJECT_IDS = new Set(SUBJECTS.map((s) => s.id));
   const REAL_SUBJECTS = SUBJECTS.filter((s) => s.real);
@@ -31,7 +37,7 @@
   const subjectsOf = (schoolId) => SUBJECTS.filter((s) => s.school === schoolId);
   // ภารกิจวันนี้ + ปุ่ม "เริ่มฝึก" บนฐานทัพ ชี้ไปที่ชุดแรกในรายการที่ยังไม่เคยทำจบ
   // (ทำจบทุกชุดแล้ว → ชุดที่คะแนนดีที่สุดยังต่ำสุด) เปลี่ยนเป้าหมายแค่แก้ค่านี้
-  const DAILY_FOCUS = { sid: "ss-sci", sets: ["69n", "69n2"], mode: "exam", name: "ทำแนวสามเสน วิทยาศาสตร์ 1 ชุด" };
+  const DAILY_FOCUS = { sid: "bd-math", sets: ["70n", "70n2"], mode: "exam", name: "ทำแนวบดินทรเดชา คณิตศาสตร์ 1 ชุด" };
   // วันสอบที่รู้แล้ว (เพิ่มได้เรื่อย ๆ) นับถอยหลังจะแสดงสนามที่ใกล้ที่สุดที่ยังไม่ผ่าน note = เวลา/ห้องสอบ (ไม่ใส่ก็ได้)
   const EXAMS = [
     { name: "สอบเข้า ม.1 สามเสนวิทยาลัย", date: "2026-12-13" },
@@ -478,7 +484,7 @@
 
   // การ์ดชุดข้อสอบตามปี (หน้าวิชาที่มี sets) ห้องปกติขึ้นก่อน
   const ROOM_ORDER = ["ปกติ", "พิเศษ"];
-  const ROOM_TITLE = { "ปกติ": "ห้องปกติ (แนวเดียวกับสนามจริงของน้อง)", "พิเศษ": "ห้องพิเศษ (โจทย์ยากขึ้น ไว้ท้าทาย)" };
+  const ROOM_TITLE = { "ปกติ": "ห้องปกติ (แนวเดียวกับสนามจริงของน้อง)", "ทั่วไป": "ห้องเรียนทั่วไป (แนวเดียวกับสนามจริงของน้อง)", "พิเศษ": "ห้องพิเศษ (โจทย์ยากขึ้น ไว้ท้าทาย)" };
   function setsSection(sid, b, resume) {
     const focus = focusTarget();
     const rooms = [...new Set(b.sets.map((s) => s.room))].sort((x, y) =>
@@ -520,6 +526,7 @@
       <h1 class="page-title">${esc(sc.name)}</h1>
       ${id === "dekd" ? `<p class="lede">คลังโจทย์แนว Dek-D Pre-test (อิงแนวสอบเข้า ม.1 โรงเรียนชั้นนำ) ครบ 5 วิชา เลือกวิชาที่จะฝึก</p>` : ""}
       ${id === "samsen" ? `<p class="lede">แนวข้อสอบ Pre-Test สามเสนวิทยาลัย แต่ละวิชาแบ่งเป็นชุด ทำแบบจำลองสอบจับเวลาได้ เลือกวิชาที่จะฝึก</p>` : ""}
+      ${id === "bodin" ? `<p class="lede">แนวข้อสอบ Pre-Test บดินทรเดชา ห้องเรียนทั่วไป 5 วิชา วิชาละ 25 ข้อ เรียงตามลำดับในข้อสอบ เลือกวิชาที่จะฝึก</p>` : ""}
       ${subs.length ? `<ul class="stages${subs.some((s) => bank(s.id).sets.length) ? " featured" : ""}">${subs.map((s) => stageCard({ ...s, m: mastery(s.id) })).join("")}</ul>`
         : `<p class="empty">ยังไม่มีข้อสอบของโรงเรียนนี้</p>`}`;
   }
@@ -826,7 +833,7 @@
   }
 
   // ---------- ผลสอบจริง (คะแนนที่เคยสอบ + กราฟรวม) ----------
-  const SERIES = { thai: "#257de0", math: "#f47230", sci: "#00b894", eng: "#f2a600", soc: "#ee7fac", "ss-eng": "#e8455a", "ss-soc": "#d46bd9", "ss-sci": "#36c2e8", "ss-math": "#ff9f43", "ss-thai": "#6c8cff" };
+  const SERIES = { thai: "#257de0", math: "#f47230", sci: "#00b894", eng: "#f2a600", soc: "#ee7fac", "ss-eng": "#e8455a", "ss-soc": "#d46bd9", "ss-sci": "#36c2e8", "ss-math": "#ff9f43", "ss-thai": "#6c8cff", "bd-thai": "#4f8df5", "bd-soc": "#c95fd0", "bd-math": "#ff8a3d", "bd-sci": "#22b8a6", "bd-eng": "#e0556a" };
   const FULL = { thai: 50, math: 120, sci: 120, eng: 60, soc: 50 };
   const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const isDate = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -1202,7 +1209,7 @@
     { id: "tkd", name: "เรียนเทควันโด", icon: "★" },
     { id: "game", name: "เล่นเกม", icon: "▶" }
   ];
-  const GLYPH = { thai: "ก", math: "π", sci: "ว", eng: "A", soc: "◎", "ss-eng": "S", "ss-soc": "ส", "ss-sci": "ว", "ss-math": "ค", "ss-thai": "ท" };
+  const GLYPH = { thai: "ก", math: "π", sci: "ว", eng: "A", soc: "◎", "ss-eng": "S", "ss-soc": "ส", "ss-sci": "ว", "ss-math": "ค", "ss-thai": "ท", "bd-thai": "ท", "bd-soc": "ส", "bd-math": "ค", "bd-sci": "ว", "bd-eng": "E" };
   const XP_PER_LEVEL = 500;
   const DAILY_GOAL = 20;
   // ---------- ตัวละคร: ภาพพิกเซลของ OREW และพี่สาว (assets/*.png วาดโดยครอบครัว ไม่ใช่รูปถ่าย) ----------
@@ -1409,7 +1416,7 @@
         ${SCHOOLS.map((sc) => {
           const list = subs.filter((s) => s.school === sc.id);
           if (!list.length) return "";
-          return `<h3 class="school-h"><a href="#/school/${sc.id}">${esc(sc.name)}</a>${sc.id === "samsen" && exam && /สามเสน/.test(exam.name) ? ` <span class="now-tag">สนามถัดไป</span>` : ""}</h3>
+          return `<h3 class="school-h"><a href="#/school/${sc.id}">${esc(sc.name)}</a>${exam && ((sc.id === "samsen" && /สามเสน/.test(exam.name)) || (sc.id === "bodin" && /บดินทร/.test(exam.name))) ? ` <span class="now-tag">สนามถัดไป</span>` : ""}</h3>
           <ul class="stages${list.some((s) => bank(s.id).sets.length) ? " featured" : ""}">${list.map((s) => stageCard(s)).join("")}</ul>`;
         }).join("")}
         <p class="more"><a href="#/weak">ฝึกจุดอ่อน</a> <a href="#/scores">ดูผลสอบจริงและกราฟ</a></p>
