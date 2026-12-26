@@ -1682,6 +1682,7 @@ h3.lib-pri { display: inline-block; margin: 18px 0 6px; padding: 2px 12px; font:
 h3 > .tu-no.sm { vertical-align: 2px; margin-right: 4px; }
 .tu-thumb { flex: none; display: block; width: 76px; padding: 2px; background: #fff; border: 2px solid #d8cbe0; overflow: hidden; }
 .tu-thumb svg { display: block; width: 100% !important; height: auto !important; margin: 0 !important; }
+.tu-thumb img { display: block; width: 100%; height: auto; image-rendering: auto; }
 .tu-acc { margin: 10px 0; background: #fffdf8; border: 2px solid #281a31; box-shadow: 0 3px 0 #e6d9c6; }
 .tu-acc > summary { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 10px; cursor: pointer; list-style: none; }
 .tu-acc > summary::-webkit-details-marker { display: none; }
@@ -1719,3 +1720,30 @@ h3 > .tu-no.sm { vertical-align: 2px; margin-right: 4px; }
 .tu-exch { margin: 8px 0; padding-left: 1.6em; line-height: 1.9; }
 .tu-exans { margin-top: 8px; padding: 6px 12px; background: var(--good-wash); border-left: 5px solid var(--good); }
 .tu-exans summary { cursor: pointer; font: 600 16px var(--hand); min-height: 40px; display: flex; align-items: center; }
+
+/* ---------- แท็บติว: หน้าเลือกวิชา และส่วนเสริมของหน้าอันดับเรื่อง ---------- */
+.tu-subjs { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 14px; }
+.tu-subj { display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: center; padding: 14px; background: #fff; color: #281a31; border: 3px solid #281a31; box-shadow: 5px 5px 0 #281a31; text-decoration: none; }
+.tu-subj:hover, .tu-subj:focus-visible { transform: translate(-1px, -1px); box-shadow: 7px 7px 0 #281a31; }
+.tu-subj-g { display: grid; place-items: center; width: 64px; height: 64px; border: 3px solid #281a31; font: 600 34px/1 var(--hand); background: #ffd9b8; }
+.tu-subj.s-thai .tu-subj-g { background: #cfe0ff; }
+.tu-subj-main { display: grid; gap: 4px; min-width: 0; }
+.tu-subj-main b { font: 600 22px/1.3 var(--hand); }
+.tu-subj-main small { font-size: 15px; line-height: 1.5; }
+.tu-subj-stat { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.tu-subj-stat i { font-style: normal; font-size: 13px; padding: 1px 8px; border: 2px solid #281a31; background: #dfff45; }
+.tu-every { margin: 22px 0 6px; padding: 14px; background: #fff; border: 3px solid #281a31; color: #281a31; }
+.tu-every h2 { margin: 0 0 10px; font-size: 20px; }
+.tu-every ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tu-every a { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; color: inherit; text-decoration: none; }
+.tu-every-main { display: grid; gap: 4px; min-width: 0; }
+.tu-every-main b { font: 600 16px/1.35 var(--hand); }
+.tu-bar { display: flex; align-items: center; gap: 8px; }
+.tu-bar i { display: block; height: 16px; min-width: 8px; background: #dfff45; border: 2px solid #281a31; }
+.tu-bar em { font-style: normal; font-size: 13px; white-space: nowrap; }
+.tu-replist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tu-replist li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 2px dashed #d9cdbb; }
+.tu-replist b { font-weight: 600; }
+.tu-h { margin: 22px 0 8px; font-size: 20px; }
+.tu-read { margin-top: 14px; }
+.tu-read .sheet { margin: 0; }

@@ -349,7 +349,7 @@
     scores: "M2 0h8v1h2v3h-1v1h-1v1h-1v1h-2v2h2v1h1v2h-8v-2h1v-1h2v-2h-2v-1h-1v-1h-1v-1h-1v-3h2zM1 2v1h1v-1zM10 2v1h1v-1z",
     tutor: "M1 1h10v10h-10zM2 2v8h8v-8zM5 3h2v2h2v2h-2v2h-2v-2h-2v-2h2z"
   };
-  const TABS = [["home", "#/", "หน้าแรก"], ["bank", "#/bank", "คลังข้อสอบ"], ["tutor", "#/tutor", "ติวคณิต"], ["notes", "#/notes", "สรุปเนื้อหา"], ["scores", "#/scores", "ผลสอบ"]];
+  const TABS = [["home", "#/", "หน้าแรก"], ["bank", "#/bank", "คลังข้อสอบ"], ["tutor", "#/tutor", "ติว"], ["notes", "#/notes", "สรุปเนื้อหา"], ["scores", "#/scores", "ผลสอบ"]];
   function renderNav(active) {
     const cur = (k) => (k === active ? ' aria-current="page"' : "");
     // เปิดสรุปของวิชาใดก็ตาม ให้แท็บ "สรุปเนื้อหา" ติดไฟ
@@ -1722,7 +1722,7 @@
         // แท็บติวคณิตอยู่ในไฟล์ tutor.js (โหลดไม่ขึ้นก็ไม่ให้ทั้งเว็บพัง)
         renderNav("tutor");
         if (window.M1Tutor) window.M1Tutor.view(app, parts.slice(1), { go });
-        else app.innerHTML = `<h1>ติวเข้มคณิต</h1><p class="lede">โหลดหน้านี้ไม่สำเร็จ ลองโหลดหน้าใหม่อีกครั้ง</p><div class="actions"><button type="button" class="btn" data-act="reload">โหลดหน้าใหม่</button></div>`;
+        else app.innerHTML = `<h1>ติว</h1><p class="lede">โหลดหน้านี้ไม่สำเร็จ ลองโหลดหน้าใหม่อีกครั้ง</p><div class="actions"><button type="button" class="btn" data-act="reload">โหลดหน้าใหม่</button></div>`;
       }
       else if (a === "bank") viewBank();
       else if (a === "school") viewSchool(b);
