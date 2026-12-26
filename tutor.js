@@ -438,8 +438,8 @@
   function viewBodin(fid) {
     const bd = bodin();
     if (!bd) return go("#/tutor");
-    const rank = arr(bd.rank).filter((r) => isObj(r) && r.id);
-    const numOf = (r) => rank.indexOf(r) + 1;
+    const rank = arr(bd.rank).filter((r) => isObj(r) && r.id).sort((x, y) => (+x.no || 99) - (+y.no || 99));
+    const numOf = (r) => +r.no || rank.indexOf(r) + 1;
     if (fid) {
       const r = rank.find((x) => x.id === fid);
       if (!r) return go("#/tutor/bodin");
