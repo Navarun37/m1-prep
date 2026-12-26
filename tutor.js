@@ -23,6 +23,12 @@
   const types = () => arr(data().types).filter((t) => isObj(t) && t.id);
   const problems = () => arr(data().problems).filter((p) => isObj(p) && p.id && arr(p.steps).length);
   const formulas = () => arr(data().formulas).filter((f) => isObj(f) && f.id);
+  // การ์ดทายเรื่องอื่นนอกจากสูตร: { id, group, name (คำถาม), fig?, formula (คำตอบที่ถูก), wrong: [ตัวลวง 3 ตัว], why?, trap? }
+  const cards = () => arr(data().cards).filter((c) => isObj(c) && c.id && c.formula && arr(c.wrong).length >= 2);
+  const deck = () => [...formulas(), ...cards()];
+  const bodin = () => (isObj(data().bodin) && arr(data().bodin.rank).length ? data().bodin : null);
+  const thumb = (svg) => (svg ? `<span class="tu-thumb" aria-hidden="true">${svg}</span>` : "");
+  const numTag = (n, small) => `<span class="tu-no${small ? " sm" : ""}">${esc(n)}</span>`;
   const probsOf = (tid) => problems().filter((p) => p.type === tid).sort((a, b) => (a.level || 0) - (b.level || 0));
   const typeOf = (tid) => types().find((t) => t.id === tid) || null;
 
@@ -52,8 +58,8 @@
   // ---------- หน้ารวมของแท็บ ----------
   function viewHub() {
     const s = load(), ps = problems(), fs = formulas(), ts = types();
-    const done = ps.filter((p) => isDone(s, p)).length;
-    const sure = fs.filter((f) => isObj(s.f[f.id]) && s.f[f.id].b >= 2).length;
+    const done = ps.filter((p) => isDone(s, p)).length, dk = deck(), bd = bodin();
+    const sure = dk.filter((f) => isObj(s.f[f.id]) && s.f[f.id].b >= 2).length;
     const cont = ps.find((p) => { const g = progOf(s, p); return !g.done && g.step > 0; });
     const next = cont || ps.slice().sort((a, b) => (a.level || 0) - (b.level || 0)).find((p) => !isDone(s, p));
     const tile = (href, cls, name, desc, stat) => `
@@ -82,11 +88,15 @@
         <p><b>${cont ? "ทำต่อจากเดิม" : "เริ่มจากข้อนี้"}</b> ${esc(next.title || "")}</p>
         <a class="btn" href="#/tutor/solve/${enc(next.id)}">${cont ? "แกะต่อ" : "เริ่มแกะโจทย์"}</a>
       </div>` : ""}
+      ${bd ? `<a class="tu-bodin" href="#/tutor/bodin">
+        <span class="tu-bodin-name">ติวคณิตบดินทรเดชา</span>
+        <span class="tu-bodin-desc">เรื่องที่ออกบ่อยและเก็บคะแนนง่าย เรียงลำดับจากข้อสอบเก่า ${arr(bd.years).length || 4} ปี มีสรุป การ์ด และควิซ</span>
+        <span class="tu-bodin-go">เริ่มเก็บคะแนน</span></a>` : ""}
       <ul class="tu-tiles">
         ${tile("#/tutor/solve", "t-solve", "แกะโจทย์ทีละขั้น", "เลือกโจทย์แนวข้อสอบ แล้วแกะไปทีละขั้น มีเฉลยละเอียดทุกขั้น", `แกะแล้ว ${done}/${ps.length} ข้อ`)}
         ${tile("#/tutor/types", "t-types", "โจทย์มีกี่แบบ", "เห็นคำนี้ในโจทย์ ให้ใช้วิธีนี้ รวมแบบที่ออกสอบบ่อย", `${ts.length} แบบ`)}
         ${tile("#/tutor/formulas", "t-form", "คลังสูตร", "สูตรทุกเรื่อง มีรูป มีที่มา และตัวอย่างสั้น ๆ", `${fs.length} สูตร`)}
-        ${tile("#/tutor/flash", "t-flash", "การ์ดทายสูตร", "ดูรูปแล้วกดเลือกสูตรที่ถูก รู้ผลทันที วันละ 2 นาที", `แม่นแล้ว ${sure}/${fs.length} ใบ`)}
+        ${tile("#/tutor/flash", "t-flash", "การ์ดทาย", "ทายสูตร คำสัญญาณ หน่วย และจุดหลอก กดเลือกคำตอบ รู้ผลทันที วันละ 2 นาที", `แม่นแล้ว ${sure}/${dk.length} ใบ`)}
       </ul>
       ${tried >= 8 ? `<section class="tu-stuck">
         <h2>ขั้นที่ต้องช่วยบ่อย</h2>
@@ -100,25 +110,31 @@
   }
 
   // ---------- รายการโจทย์ ----------
-  function probRow(s, p) {
+  function probRow(s, p, num) {
     const g = progOf(s, p);
     const st = g.done ? `<span class="tu-st ok">แกะแล้ว</span>` : g.step > 0 ? `<span class="tu-st mid">ถึงขั้น ${g.step + 1}/${p.steps.length}</span>` : `<span class="tu-st">ยังไม่ทำ</span>`;
     return `<li><a class="tu-row" href="#/tutor/solve/${enc(p.id)}">
-      <span class="tu-row-main"><b>${esc(p.title || p.id)}</b><small>${esc(p.src || "")} ${levelDots(p.level || 1)}</small></span>${st}</a></li>`;
+      ${num ? numTag(num, true) : ""}<span class="tu-row-main"><b>${esc(p.title || p.id)}</b><small>${esc(p.src || "")} ${levelDots(p.level || 1)}</small></span>${st}</a></li>`;
   }
   function viewSolveList() {
-    const s = load(), ts = types();
+    const s = load(), ts = types().filter((t) => probsOf(t.id).length);
+    // เปิดหัวข้อที่มีข้อค้างอยู่ หรือหัวข้อแรกที่ยังทำไม่ครบ
+    const openId = (ts.find((t) => probsOf(t.id).some((p) => { const g = progOf(s, p); return !g.done && g.step > 0; }))
+      || ts.find((t) => probsOf(t.id).some((p) => !isDone(s, p))) || ts[0] || {}).id;
     app.innerHTML = `
       ${back("#/tutor", "ติวเข้มคณิต")}
       <h1>แกะโจทย์ทีละขั้น</h1>
-      <p class="lede">เลือกโจทย์ที่อยากลอง ทุกข้อเริ่มจากขั้นง่ายที่สุดก่อนเสมอ ข้อที่มีจุดเดียวง่ายสุด สามจุดใกล้ข้อสอบจริง</p>
-      ${ts.map((t) => {
-        const list = probsOf(t.id);
-        return list.length ? `<section class="tu-group">
-          <h2>${esc(t.name)}</h2>
-          <p class="tu-note"><a href="#/tutor/types/${enc(t.id)}">ดูวิธีจำโจทย์แบบนี้</a></p>
-          <ul class="tu-rows">${list.map((p) => probRow(s, p)).join("")}</ul>
-        </section>` : "";
+      <p class="lede">กดที่หัวข้อเพื่อกางดูโจทย์ ทุกข้อเริ่มจากขั้นง่ายที่สุดก่อนเสมอ ข้อที่มีจุดเดียวง่ายสุด สามจุดใกล้ข้อสอบจริง</p>
+      ${ts.map((t, i) => {
+        const list = probsOf(t.id), d = list.filter((p) => isDone(s, p)).length;
+        return `<details class="tu-acc" name="tu-solve"${t.id === openId ? " open" : ""}>
+          <summary>${numTag(i + 1)}${thumb(t.fig)}<span class="tu-acc-main"><b>${esc(t.name)}</b>
+            <small class="${d === list.length ? "ok" : ""}">แกะแล้ว ${d}/${list.length} ข้อ</small></span></summary>
+          <div class="tu-acc-body">
+            <ul class="tu-rows">${list.map((p, k) => probRow(s, p, `${i + 1}.${k + 1}`)).join("")}</ul>
+            <p class="tu-note"><a href="#/tutor/types/${enc(t.id)}">ดูวิธีจำโจทย์แบบนี้</a></p>
+          </div>
+        </details>`;
       }).join("") || "<p>ยังไม่มีโจทย์</p>"}
     `;
   }
@@ -265,10 +281,11 @@
       ${back("#/tutor", "ติวเข้มคณิต")}
       <h1>โจทย์มีกี่แบบ</h1>
       <p class="lede">โจทย์ดูเยอะ แต่จริง ๆ วนอยู่ไม่กี่แบบ ถ้าจำ "คำสัญญาณ" ได้ ก็รู้ทันทีว่าต้องใช้วิธีไหน</p>
-      <ul class="tu-typecards">${types().map((t) => {
+      <ul class="tu-typecards">${types().map((t, i) => {
         const list = probsOf(t.id), d = list.filter((p) => isDone(s, p)).length;
         return `<li><a class="tu-typecard" href="#/tutor/types/${enc(t.id)}">
-          <b>${esc(t.name)}</b>
+          <span class="tu-typehead">${numTag(i + 1)}<b>${esc(t.name)}</b></span>
+          ${t.fig ? `<span class="tu-typefig" aria-hidden="true">${t.fig}</span>` : ""}
           <span class="tu-sig">${arr(t.signal).slice(0, 4).map((w) => `<i>${esc(w)}</i>`).join("")}</span>
           <small>แกะแล้ว ${d}/${list.length} ข้อ</small></a></li>`;
       }).join("")}</ul>`;
@@ -298,7 +315,7 @@
       </section>
       ${fs.length ? `<h2>สูตรที่ใช้</h2><ul class="tu-mini">${fs.map((f) => `<li><b>${esc(f.name)}</b> = ${f.formula}</li>`).join("")}</ul>` : ""}
       <h2>ลองแกะโจทย์แบบนี้</h2>
-      <ul class="tu-rows">${list.map((p) => probRow(s, p)).join("") || "<li>ยังไม่มีโจทย์</li>"}</ul>
+      <ul class="tu-rows">${list.map((p, k) => probRow(s, p, String(k + 1))).join("") || "<li>ยังไม่มีโจทย์</li>"}</ul>
       ${links.length ? `<h2>ทำข้อสอบแบบนี้ในคลัง</h2><div class="actions">${links.join("")}</div>` : ""}`;
   }
 
@@ -310,12 +327,12 @@
       ${back("#/tutor", "ติวเข้มคณิต")}
       <h1>คลังสูตร</h1>
       <p class="lede">สูตรจำง่ายขึ้นมากถ้ารู้ว่ามาจากไหน กด "ทำไมเป็นแบบนี้" ใต้สูตรเพื่อดูที่มาและตัวอย่าง</p>
-      <div class="actions"><a class="btn" href="#/tutor/flash">เล่นการ์ดทายสูตร</a></div>
-      ${groupsOf(fs).map((gname) => `<section class="tu-group">
-        <h2>${esc(gname)}</h2>
-        <ul class="tu-forms">${fs.filter((f) => (f.group || "อื่น ๆ") === gname).map((f) => `<li class="tu-form">
+      <div class="actions"><a class="btn" href="#/tutor/flash">เล่นการ์ดทาย</a></div>
+      ${groupsOf(fs).map((gname, gi) => { const gl = fs.filter((f) => (f.group || "อื่น ๆ") === gname); return `<details class="tu-acc" name="tu-forms"${gi === 0 ? " open" : ""}>
+        <summary>${numTag(gi + 1)}${thumb(gl[0] && gl[0].fig)}<span class="tu-acc-main"><b>${esc(gname)}</b><small>${gl.length} สูตร</small></span></summary>
+        <div class="tu-acc-body"><ul class="tu-forms">${gl.map((f, k) => `<li class="tu-form">
           <div class="tu-form-fig">${f.fig || ""}</div>
-          <h3>${esc(f.name)}</h3>
+          <h3>${numTag(`${gi + 1}.${k + 1}`, true)} ${esc(f.name)}</h3>
           <p class="tu-formula">${f.formula}</p>
           <details><summary>ทำไมเป็นแบบนี้</summary>
             <p>${f.why || ""}</p>
@@ -323,8 +340,8 @@
             ${f.example ? `<p><b>ตัวอย่าง</b> ${f.example}</p>` : ""}
             ${f.trap ? `<p class="tu-trap"><b>ระวัง</b> ${f.trap}</p>` : ""}
           </details>
-        </li>`).join("")}</ul>
-      </section>`).join("") || "<p>ยังไม่มีสูตร</p>"}`;
+        </li>`).join("")}</ul></div>
+      </details>`; }).join("") || "<p>ยังไม่มีสูตร</p>"}`;
   }
 
   // ---------- การ์ดทายสูตร (กดเลือกคำตอบ) ----------
@@ -332,29 +349,31 @@
   const plain = (h) => String(h).replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; };
   // ตัวเลือก 4 ข้อ: สูตรที่ถูก + สูตรของการ์ดอื่น (เอาเรื่องเดียวกันก่อน เพราะสับสนง่ายกว่า)
+  // คืนรายการ { key, html } โดย key ของข้อที่ถูก = f.id
   function flashChoices(f) {
+    if (arr(f.wrong).length) return shuffle([{ key: f.id, html: f.formula }, ...arr(f.wrong).slice(0, 3).map((w, i) => ({ key: `w${i}`, html: String(w) }))]);
     const all = formulas(), seen = new Set([plain(f.formula)]), out = [];
     const take = (list) => shuffle(list.slice()).forEach((x) => {
       const k = plain(x.formula);
-      if (out.length < 3 && x.id !== f.id && !seen.has(k)) { seen.add(k); out.push(x.id); }
+      if (out.length < 3 && x.id !== f.id && !seen.has(k)) { seen.add(k); out.push({ key: x.id, html: x.formula }); }
     });
     take(all.filter((x) => x.group === f.group));
     take(all);
-    return shuffle([f.id, ...out]);
+    return shuffle([{ key: f.id, html: f.formula }, ...out]);
   }
   function startFlash(group) {
     const s = load();
-    const pool = formulas().filter((f) => !group || (f.group || "อื่น ๆ") === group);
+    const pool = deck().filter((f) => !group || (f.group || "อื่น ๆ") === group);
     const rank = (f) => { const r = isObj(s.f[f.id]) ? s.f[f.id] : { b: 0, t: 0 }; return (Math.min(+r.b || 0, 3)) * 1e13 + (+r.t || 0); };
     const queue = pool.slice().sort((a, b) => rank(a) - rank(b)).slice(0, FLASH_SIZE).map((f) => f.id);
     flash = { group: group || "", queue, i: 0, ok: 0, total: queue.length, seen: new Set(), opts: null, picked: "" };
   }
   function viewFlash(group) {
-    const fs = formulas();
+    const fs = deck();
     if (!flash || flash.group !== (group || "")) startFlash(group);
     const chips = `<p class="tu-filter"><a href="#/tutor/flash"${!group ? ' aria-current="true"' : ""}>ทุกเรื่อง</a>${groupsOf(fs).map((gname) =>
       `<a href="#/tutor/flash/${enc(gname)}"${group === gname ? ' aria-current="true"' : ""}>${esc(gname)}</a>`).join("")}</p>`;
-    const head = `${back("#/tutor", "ติวเข้มคณิต")}<h1>การ์ดทายสูตร</h1>`;
+    const head = `${back("#/tutor", "ติวเข้มคณิต")}<h1>การ์ดทาย</h1>`;
     if (!flash.total) { app.innerHTML = `${head}${chips}<p>ยังไม่มีการ์ดในเรื่องนี้</p>`; return; }
     if (flash.i >= flash.queue.length) {
       app.innerHTML = `${head}${chips}
@@ -371,16 +390,15 @@
     app.innerHTML = `${head}${chips}
       <p class="tu-note">ใบที่ ${Math.min(flash.i + 1, flash.queue.length)} จาก ${flash.queue.length}</p>
       <section class="tu-flash${answered ? " flipped" : ""}" id="tu-now" tabindex="-1">
-        <p class="tu-flash-q">${esc(f.name)} <span>กดเลือกคำตอบที่ถูก</span></p>
+        <p class="tu-flash-q">${esc(f.name)} <span>${esc(f.group || "")} · กดเลือกคำตอบที่ถูก</span></p>
         <div class="tu-form-fig">${f.fig || ""}</div>
-        <ol class="choices tu-flash-ch">${flash.opts.map((id, i) => {
-          const x = fs.find((y) => y.id === id) || f;
-          const cls = !answered ? "" : id === f.id ? " right" : id === flash.picked ? " wrong" : " dim";
-          return `<li><button type="button" class="choice${cls}" data-tu="fpick" data-id="${esc(id)}"${answered ? " disabled" : ""}>
-            <span class="no">${TH[i]}</span><span class="txt">${x.formula}</span></button></li>`;
+        <ol class="choices tu-flash-ch">${flash.opts.map((o, i) => {
+          const cls = !answered ? "" : o.key === f.id ? " right" : o.key === flash.picked ? " wrong" : " dim";
+          return `<li><button type="button" class="choice${cls}" data-tu="fpick" data-id="${esc(o.key)}"${answered ? " disabled" : ""}>
+            <span class="no">${TH[i]}</span><span class="txt">${o.html}</span></button></li>`;
         }).join("")}</ol>
         ${answered ? `
-          <p class="verdict ${right ? "ok" : "no"}">${right ? "ถูกต้อง" : "ยังไม่ใช่ ดูสูตรที่ถูกในกรอบสีเขียว"}</p>
+          <p class="verdict ${right ? "ok" : "no"}">${right ? "ถูกต้อง" : "ยังไม่ใช่ ดูคำตอบที่ถูกในกรอบสีเขียว"}</p>
           ${f.why ? `<p>${f.why}</p>` : ""}
           ${f.example ? `<p><b>ตัวอย่าง</b> ${f.example}</p>` : ""}
           ${f.trap ? `<p class="tu-trap"><b>ระวัง</b> ${f.trap}</p>` : ""}` : ""}
@@ -409,6 +427,69 @@
     }
   }
 
+  // ---------- ติวคณิตบดินทรเดชา ----------
+  // TUTOR.bodin = { years: ["2565",...], tiers: [{ id, name, desc, share }], rank: [{ id, name, tier, years: { "2569": n }, pattern, memo: [..], trap, note, topic, ex: [qid] }], tips: [..] }
+  const bankQ = (qid) => { const b = isObj(window.BANK) && window.BANK["bd-math"]; return b ? arr(b.questions).find((q) => q.id === qid) || null : null; };
+  const noteOf = (nid) => (isObj(window.NOTES) ? arr(window.NOTES["bd-math"]).find((n) => isObj(n) && n.id === nid) || null : null);
+  const yearOfQ = (qid) => { const m = /-(?:y|pt)(\d\d)-(\d+)$/.exec(qid); return m ? { y: `25${m[1]}`, n: String(+m[2]) } : { y: "", n: "" }; };
+  const yearChips = (bd, r) => `<span class="tu-years">${arr(bd.years).map((y) => { const n = +(isObj(r.years) && r.years[y]) || 0;
+    return `<i class="${n ? "on" : ""}" title="ปี ${esc(y)}">${esc(String(y).slice(2))}${n ? `<b>${n}</b>` : ""}</i>`; }).join("")}</span>`;
+  const hasReview = (kind) => isObj(window.REVIEW) && isObj(window.REVIEW["bd-math"]) && arr(window.REVIEW["bd-math"][kind]).length > 0;
+  function viewBodin(fid) {
+    const bd = bodin();
+    if (!bd) return go("#/tutor");
+    const rank = arr(bd.rank).filter((r) => isObj(r) && r.id);
+    const numOf = (r) => rank.indexOf(r) + 1;
+    if (fid) {
+      const r = rank.find((x) => x.id === fid);
+      if (!r) return go("#/tutor/bodin");
+      const n = noteOf(r.note || r.id), nx = rank[rank.indexOf(r) + 1];
+      const total = arr(bd.years).reduce((a, y) => a + (+(isObj(r.years) && r.years[y]) || 0), 0);
+      const exs = arr(r.ex).map(bankQ).filter(Boolean);
+      app.innerHTML = `
+        ${back("#/tutor/bodin", "ติวคณิตบดินทรเดชา")}
+        <p class="tu-src">อันดับ ${numOf(r)} · ออก ${total} ข้อใน ${arr(bd.years).length} ปี</p>
+        <h1>${esc(r.name)}</h1>
+        <p class="tu-yearline">${yearChips(bd, r)} <small>ตัวเลขคือจำนวนข้อที่ออกในปีนั้น</small></p>
+        ${r.pattern ? `<p class="inf-exam"><b>ข้อสอบถามแบบนี้</b> ${r.pattern}</p>` : ""}
+        ${arr(r.memo).length ? `<section class="tu-memo"><h2>ต้องจำแค่นี้</h2><ol>${arr(r.memo).map((m) => `<li>${m}</li>`).join("")}</ol></section>` : ""}
+        ${n ? `<div class="sheet">${n.html}</div>` : ""}
+        ${r.trap ? `<p class="tu-trap"><b>ระวัง</b> ${r.trap}</p>` : ""}
+        ${exs.length ? `<h2>ข้อสอบจริงเรื่องนี้</h2>
+          <p class="tu-note">ลองคิดเองก่อน แล้วค่อยกดดูเฉลย</p>
+          ${exs.map((q) => { const yq = yearOfQ(q.id); return `<details class="tu-acc tu-ex">
+            <summary>${numTag(`ข้อ ${yq.n}`, true)}<span class="tu-acc-main"><b>ปี ${esc(yq.y)}</b><small>${esc(q.topic || "")}</small></span></summary>
+            <div class="tu-acc-body"><div class="question">${q.q}</div>
+              <ol class="tu-exch">${arr(q.choices).map((c) => `<li>${c}</li>`).join("")}</ol>
+              <details class="tu-exans"><summary>ดูเฉลย</summary><p><b>ตอบข้อ ${+q.answer}</b></p><div>${q.explain || ""}</div></details>
+            </div></details>`; }).join("")}` : ""}
+        <div class="actions" style="margin-top:20px">
+          ${hasReview("flash") ? `<a class="btn" href="#/review/bd-math/flash${r.topic ? `/${enc(r.topic)}` : ""}">ทวน Flash card</a>` : ""}
+          ${hasReview("quiz") ? `<a class="btn ghost" href="#/review/bd-math/quiz${r.topic ? `/${enc(r.topic)}` : ""}">เล่น Quiz</a>` : ""}
+          ${nx ? `<a class="btn ghost" href="#/tutor/bodin/${enc(nx.id)}">อันดับต่อไป: ${esc(nx.name)}</a>` : ""}
+        </div>`;
+      return;
+    }
+    const tiers = arr(bd.tiers).filter(isObj);
+    app.innerHTML = `
+      ${back("#/tutor", "ติวเข้มคณิต")}
+      <h1>ติวคณิตบดินทรเดชา</h1>
+      <p class="lede">${esc(bd.lede || "เรียงจากเรื่องที่ออกบ่อยและทำได้ง่ายที่สุด เก็บจากบนลงล่าง ไม่ต้องทำข้อยากก่อน")}</p>
+      <div class="actions">
+        ${hasReview("flash") ? `<a class="btn" href="#/review/bd-math/flash">Flash card</a>` : ""}
+        ${hasReview("quiz") ? `<a class="btn ghost" href="#/review/bd-math/quiz">Quiz</a>` : ""}
+        <a class="btn ghost" href="#/s/bd-math">ทำข้อสอบจริงรายปี</a>
+      </div>
+      ${tiers.map((t, ti) => { const list = rank.filter((r) => r.tier === t.id); return list.length ? `<details class="tu-acc tu-tier t${ti + 1}" name="tu-tier"${ti === 0 ? " open" : ""}>
+        <summary><span class="tu-acc-main"><b>${esc(t.name)}</b><small>${list.length} เรื่อง${t.share ? ` · ${esc(t.share)}` : ""}</small></span></summary>
+        <div class="tu-acc-body">${t.desc ? `<p class="tu-note">${esc(t.desc)}</p>` : ""}
+          <ul class="tu-rows">${list.map((r) => { const n = noteOf(r.note || r.id), fig = n && /<svg[\s\S]*?<\/svg>/.exec(n.html);
+            return `<li><a class="tu-row" href="#/tutor/bodin/${enc(r.id)}">${numTag(numOf(r))}${thumb(r.fig || (fig && fig[0]) || "")}
+              <span class="tu-row-main"><b>${esc(r.name)}</b><small>${yearChips(bd, r)}</small></span></a></li>`; }).join("")}</ul>
+        </div></details>` : ""; }).join("")}
+      ${arr(bd.tips).length ? `<section class="tu-memo"><h2>วันสอบจริง ทำคณิตแบบนี้</h2><ol>${arr(bd.tips).map((m) => `<li>${m}</li>`).join("")}</ol></section>` : ""}`;
+  }
+
   let bound = false;
   window.M1Tutor = {
     // parts = ส่วนของ hash หลัง "tutor" เช่น ["solve", "tm-area-1", "read"]
@@ -435,6 +516,7 @@
       else if (a === "types") b ? viewType(b) : viewTypes();
       else if (a === "formulas") viewFormulas();
       else if (a === "flash") viewFlash(b || "");
+      else if (a === "bodin") viewBodin(b || "");
       else viewHub();
     }
   };

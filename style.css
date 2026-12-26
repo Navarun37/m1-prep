@@ -1675,3 +1675,47 @@ h3.lib-pri { display: inline-block; margin: 18px 0 6px; padding: 2px 12px; font:
 /* ป้ายเตือนข้อที่เฉลยยังไม่แน่ใจ (ข้อสอบจริงที่โจทย์กำกวม ไม่มีเฉลยทางการ) */
 .unsure-note { margin: 10px 0 0; padding: 8px 12px; font-size: 15px; line-height: 1.6; background: #fff4d6; border: 2px dashed #b8771a; color: #5a3a00; }
 .unsure-note b { display: block; }
+
+/* ติวคณิต: หัวข้อกดแล้วค่อยกาง + เลขข้อ + รูปเล็กประจำแบบ */
+.tu-no { flex: none; display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; font: 700 13px var(--pxf); color: #fff; background: #281a31; }
+.tu-no.sm { min-width: 30px; height: 24px; font-size: 11px; color: #281a31; background: var(--lime); border: 2px solid #281a31; }
+h3 > .tu-no.sm { vertical-align: 2px; margin-right: 4px; }
+.tu-thumb { flex: none; display: block; width: 76px; padding: 2px; background: #fff; border: 2px solid #d8cbe0; overflow: hidden; }
+.tu-thumb svg { display: block; width: 100% !important; height: auto !important; margin: 0 !important; }
+.tu-acc { margin: 10px 0; background: #fffdf8; border: 2px solid #281a31; box-shadow: 0 3px 0 #e6d9c6; }
+.tu-acc > summary { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 10px; cursor: pointer; list-style: none; }
+.tu-acc > summary::-webkit-details-marker { display: none; }
+.tu-acc > summary::after { content: "+"; margin-left: auto; flex: none; width: 30px; height: 30px; display: grid; place-items: center; font: 700 18px var(--pxf); background: #281a31; color: var(--lime); }
+.tu-acc[open] > summary::after { content: "−"; }
+.tu-acc[open] > summary { border-bottom: 2px dashed #d8cbe0; background: #f3eafa; }
+.tu-acc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tu-acc-main b { font: 600 18px/1.35 var(--hand); }
+.tu-acc-main small { font-size: 14px; color: #6b5a78; }
+.tu-acc-main small.ok { color: #1f5f28; font-weight: 600; }
+.tu-acc-body { padding: 6px 8px 12px 12px; border-left: 6px solid #d9c2f7; margin: 0 0 0 6px; }
+.tu-acc-body .tu-rows { margin-top: 6px; }
+.tu-acc-body .tu-forms { margin-top: 6px; }
+.tu-typehead { display: flex; align-items: center; gap: 10px; }
+.tu-typefig { display: block; padding: 4px; background: #fff; border: 2px solid #e6d9c6; }
+.tu-typefig svg { display: block; width: 100% !important; max-width: 220px; height: auto !important; margin: 0 auto !important; }
+/* ติวคณิตบดินทรเดชา */
+.tu-bodin { display: grid; gap: 4px; margin: 16px 0 0; padding: 14px 16px; color: #fff; text-decoration: none; background: #281a31; border: 3px solid #281a31; border-left: 12px solid var(--lime); box-shadow: 6px 6px 0 #d9c2f7; }
+.tu-bodin:active { transform: translateY(3px); box-shadow: 3px 3px 0 #d9c2f7; }
+.tu-bodin-name { font: 600 23px/1.3 var(--hand); color: var(--lime); }
+.tu-bodin-desc { font-size: 15px; line-height: 1.6; color: #efe6f7; }
+.tu-bodin-go { justify-self: start; margin-top: 6px; padding: 4px 14px; font: 600 15px var(--hand); color: #1d220c; background: var(--lime); }
+.tu-tier.t1 { border-left: 10px solid #3a9a4a; }
+.tu-tier.t2 { border-left: 10px solid #d9a23a; }
+.tu-tier.t3 { border-left: 10px solid #b9a993; }
+.tu-years { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.tu-years i { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px; font: 500 12px/1.7 var(--hand); font-style: normal; color: #9a8aa6; background: #f3eee6; border: 1px solid #dccdb8; }
+.tu-years i.on { color: #281a31; background: #dff5d9; border-color: #3a9a4a; }
+.tu-years i b { font-weight: 700; color: #1f5f28; }
+.tu-yearline small { margin-left: 6px; font-size: 13px; color: #6b5a78; }
+.tu-memo { margin: 16px 0; padding: 4px 16px 10px; background: #fffbe0; border: 2px solid #281a31; box-shadow: 5px 5px 0 var(--lime); }
+.tu-memo h2 { margin: 10px 0 4px; font-size: 19px; }
+.tu-memo ol { margin: 4px 0; padding-left: 1.4em; line-height: 1.85; }
+.tu-ex .question { margin-top: 8px; }
+.tu-exch { margin: 8px 0; padding-left: 1.6em; line-height: 1.9; }
+.tu-exans { margin-top: 8px; padding: 6px 12px; background: var(--good-wash); border-left: 5px solid var(--good); }
+.tu-exans summary { cursor: pointer; font: 600 16px var(--hand); min-height: 40px; display: flex; align-items: center; }
