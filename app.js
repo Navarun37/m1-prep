@@ -143,7 +143,8 @@
             topic: typeof q.topic === "string" && q.topic.trim() ? q.topic : "ทั่วไป",
             level: clamp(Math.round(+q.level) || 3, 1, 5),
             choices: q.choices.map((c) => (c == null ? "" : String(c))),
-            explain: typeof q.explain === "string" ? q.explain : ""
+            explain: typeof q.explain === "string" ? q.explain : "",
+            unsure: typeof q.unsure === "string" ? q.unsure : ""
           });
         });
         if (questions.length) {
@@ -345,14 +346,16 @@
     home: "M6 1h1v1h1v1h1v1h1v1h1v1h1v1h-1v5h-3v-3h-3v3h-3v-5h-1v-1h1v-1h1v-1h1v-1h1v-1h1z",
     bank: "M1 1h10v3h-10zM2 5h8v6h-8zM4 6v2h4v-2z",
     notes: "M1 1h4v1h1v1h1v-1h1v-1h4v10h-4v1h-4v-1h-4zM2 2v8h3v-7h-1v-1zM7 3v7h3v-8h-2v1z",
-    scores: "M2 0h8v1h2v3h-1v1h-1v1h-1v1h-2v2h2v1h1v2h-8v-2h1v-1h2v-2h-2v-1h-1v-1h-1v-1h-1v-3h2zM1 2v1h1v-1zM10 2v1h1v-1z"
+    scores: "M2 0h8v1h2v3h-1v1h-1v1h-1v1h-2v2h2v1h1v2h-8v-2h1v-1h2v-2h-2v-1h-1v-1h-1v-1h-1v-3h2zM1 2v1h1v-1zM10 2v1h1v-1z",
+    tutor: "M1 1h10v10h-10zM2 2v8h8v-8zM5 3h2v2h2v2h-2v2h-2v-2h-2v-2h2z"
   };
-  const TABS = [["home", "#/", "หน้าแรก"], ["bank", "#/bank", "คลังข้อสอบ"], ["notes", "#/notes", "สรุปเนื้อหา"], ["scores", "#/scores", "ผลสอบ"]];
+  const TABS = [["home", "#/", "หน้าแรก"], ["bank", "#/bank", "คลังข้อสอบ"], ["tutor", "#/tutor", "ติวคณิต"], ["notes", "#/notes", "สรุปเนื้อหา"], ["scores", "#/scores", "ผลสอบ"]];
   function renderNav(active) {
     const cur = (k) => (k === active ? ' aria-current="page"' : "");
     // เปิดสรุปของวิชาใดก็ตาม ให้แท็บ "สรุปเนื้อหา" ติดไฟ
     // หน้าโรงเรียน/วิชา/ข้อสอบ อยู่ใต้ "คลังข้อสอบ" ส่วนหน้าฝึกจุดอ่อนเข้าจากหน้าแรก
-    const tab = /^#\/notes(\/|$)/.test(location.hash) ? "notes"
+    const tab = /^#\/(notes|review)(\/|$)/.test(location.hash) ? "notes"
+      : /^#\/tutor(\/|$)/.test(location.hash) ? "tutor"
       : TABS.some(([k]) => k === active) ? active
       : subjOf(active) || String(active).startsWith("school:") ? "bank" : "home";
     nav.innerHTML = TABS.map(([k, href, label]) =>
@@ -660,7 +663,7 @@
       <ol class="choices" aria-labelledby="qtext">${choiceHtml}</ol>
       ${revealed ? `
         <p class="verdict ${ok ? "ok" : "no"}">${ok ? `<span>ถูกต้อง เก่งมาก</span><span class="xp-chip">+10 XP เมื่อทำจบชุด</span>` : `ยังไม่ถูก คำตอบคือข้อ ${TH_NUM[q.answer - 1] || q.answer}`}</p>
-        ${q.explain ? `<div class="teacher"><h3>ครูอธิบาย</h3><div class="body">${q.explain}</div></div>` : ""}` : ""}
+        ${q.explain ? `<div class="teacher"><h3>ครูอธิบาย</h3><div class="body">${q.explain}</div></div>` : ""}${q.unsure ? `<p class="unsure-note"><b>เฉลยข้อนี้ยังไม่แน่ใจ</b> ${esc(q.unsure)}</p>` : ""}` : ""}
       <div class="qnav">${navHtml}</div>
       ${mode === "exam" ? `<div class="dots" role="group" aria-label="ไปยังข้อ">${list.map((x, i) =>
         `<button type="button" class="dot${picks[x.id] != null ? " done" : ""}${i === idx ? " now" : ""}" data-go="${i}"${i === idx ? ' aria-current="step"' : ""} aria-label="ข้อ ${i + 1}${picks[x.id] != null ? " ตอบแล้ว" : ""}">${i + 1}</button>`
@@ -760,7 +763,7 @@
         <div class="detail">
           ${hasFigure ? `<div class="question rq-full">${q.q}</div>` : ""}
           <p class="ans">${p ? `ตอบข้อ ${TH_NUM[p - 1] || p}${ok ? "" : ` (${q.choices[p - 1]})`}` : "ไม่ได้ตอบ"} — เฉลยข้อ ${TH_NUM[q.answer - 1] || q.answer}: <b>${q.choices[q.answer - 1]}</b></p>
-          ${q.explain ? `<div class="teacher"><h3>ครูอธิบาย</h3><div class="body">${q.explain}</div></div>` : ""}
+          ${q.explain ? `<div class="teacher"><h3>ครูอธิบาย</h3><div class="body">${q.explain}</div></div>` : ""}${q.unsure ? `<p class="unsure-note"><b>เฉลยข้อนี้ยังไม่แน่ใจ</b> ${esc(q.unsure)}</p>` : ""}
         </div></details></li>`;
     }).join("");
 
@@ -787,48 +790,110 @@
   // ---------- สรุปเนื้อหา ----------
   // ---------- แท็บ "สรุปเนื้อหา": รวมสรุป/อินโฟกราฟิกทุกวิชา แยกตามโรงเรียน ----------
   const imgOf = (html) => { const m = /<img\b[^>]*\bsrc="([^"]+)"/.exec(html); return m ? m[1] : ""; };
+  // หน้าแรกของแท็บ: โรงเรียน > วิชา (พับไว้) กดวิชาแล้วกางออกเป็นปุ่ม Info / Quiz / Flash card
+  const isMathSubj = (s) => /math$/.test(s.id);
+  const PRI_NAME = { 1: "ต้องอ่านก่อน", 2: "ควรอ่าน", 3: "อ่านถ้ามีเวลา" };
+  // แท็บสรุปเนื้อหา: หน้าแรกเลือก Info / Quiz / Flash card แล้วข้างในแยกตามโรงเรียน (พับไว้ กดแล้วกาง)
+  const KINDS = {
+    info: { name: "Info", desc: "อ่านสรุป 1 เรื่อง 1 แผ่น จบใน 2 นาที" },
+    quiz: { name: "Quiz", desc: "เกมตอบคำถาม รอบละ 10 ข้อ รู้ผลทันที" },
+    flash: { name: "Flash card", desc: "การ์ดทวนสั้น ๆ กดเลือกคำตอบ" }
+  };
+  const mathFlash = (s) => isMathSubj(s) && window.M1Tutor && window.TUTOR && Array.isArray(window.TUTOR.formulas) && window.TUTOR.formulas.length;
+  // สิ่งที่วิชานี้มีในแต่ละแบบ: null = ยังไม่มี
+  function kindOfSubj(s, k) {
+    const R = window.M1Review;
+    if (k === "info") { const n = notes(s.id).length; return n ? { stat: `${n} แผ่น` } : null; }
+    if (k === "quiz") return R && R.has(s.id, "quiz") ? { href: `#/review/${s.id}/quiz`, stat: `${R.stat(s.id, "quiz").n} ข้อ` } : null;
+    if (R && R.has(s.id, "flash")) { const st = R.stat(s.id, "flash"); return { href: `#/review/${s.id}/flash`, stat: `แม่นแล้ว ${st.sure}/${st.n} ใบ` }; }
+    return mathFlash(s) ? { href: "#/tutor/flash", stat: `สูตรคณิต ${window.TUTOR.formulas.length} ใบ` } : null;
+  }
   function viewLibrary() {
     renderNav("notes");
-    const groups = SCHOOLS.map((sc) => ({
-      sc, subs: subjectsOf(sc.id).map((s) => ({ s, list: notes(s.id) })).filter((g) => g.list.length)
-    })).filter((g) => g.subs.length);
-    const card = (sid, n) => {
-      const src = imgOf(n.html);
-      return src
-        ? `<li><a class="lib-card" href="#/notes/${sid}/${enc(n.id)}"><img src="${esc(src)}" alt="" loading="lazy" width="1024" height="1536"><span>${esc(n.title)}</span></a></li>`
-        : "";
-    };
-    const row = (sid, n) => imgOf(n.html) ? "" :
-      `<li><a href="#/notes/${sid}/${enc(n.id)}"><span class="toc-name">${esc(n.title)}</span></a></li>`;
+    const count = (k) => SUBJECTS.filter((s) => kindOfSubj(s, k)).length;
     app.innerHTML = `
       <h1>สรุปเนื้อหา</h1>
-      <p class="lede">อ่านให้เข้าใจก่อน แล้วกดปุ่ม "ฝึก" ท้ายหน้าเพื่อทำข้อสอบเรื่องนั้นต่อ</p>
-      ${groups.length ? groups.map(({ sc, subs }) => `
-        <section class="lib-school">
-          <h2>${esc(sc.name)}</h2>
-          ${subs.map(({ s, list }) => {
-            const cards = list.map((n) => card(s.id, n)).join(""), rows = list.map((n) => row(s.id, n)).join("");
-            return `<h3 class="lib-subj" style="--c:${SERIES[s.id] || "var(--purple)"}">${esc(s.short || s.name)}</h3>
-              ${cards ? `<ul class="lib-cards">${cards}</ul>` : ""}
-              ${rows ? `<ul class="toc">${rows}</ul>` : ""}`;
-          }).join("")}
-        </section>`).join("") : `<p>ยังไม่มีสรุปเนื้อหา</p>`}
+      <p class="lede">เลือกก่อนว่าจะทวนแบบไหน แล้วค่อยเลือกโรงเรียนกับวิชา</p>
+      <ul class="lib-kinds top">${Object.entries(KINDS).map(([k, v]) => `
+        <li><a class="lib-kind k-${k}" href="#/notes/${k}"><b>${v.name}</b><span>${v.desc}</span><small>มีแล้ว ${count(k)} วิชา</small></a></li>`).join("")}</ul>
+    `;
+  }
+  // รายการแผ่น Info ของวิชาเดียว (รูปอินโฟ + รายชื่อแผ่นแบ่งตามความสำคัญ)
+  function infoRows(sid) {
+    const list = notes(sid);
+    const cards = list.map((n) => {
+      const src = imgOf(n.html);
+      return src ? `<li><a class="lib-card" href="#/notes/${sid}/${enc(n.id)}"><img src="${esc(src)}" alt="" loading="lazy" width="1024" height="1536"><span>${esc(n.title)}</span></a></li>` : "";
+    }).join("");
+    const row = (n) => imgOf(n.html) ? "" : `<li><a href="#/notes/${sid}/${enc(n.id)}"><span class="toc-name">${esc(n.title)}</span></a></li>`;
+    const pris = [...new Set(list.map((n) => n.pri || 0))].sort((a, b) => (a || 9) - (b || 9));
+    const rows = pris.map((p) => {
+      const part = list.filter((n) => (n.pri || 0) === p).map(row).join("");
+      return part ? `${PRI_NAME[p] ? `<h3 class="lib-pri p${p}">${PRI_NAME[p]}</h3>` : ""}<ul class="toc">${part}</ul>` : "";
+    }).join("");
+    return `${cards ? `<ul class="lib-cards">${cards}</ul>` : ""}${rows}`;
+  }
+  function viewKind(k) {
+    renderNav("notes");
+    const K = KINDS[k];
+    const groups = SCHOOLS.map((sc) => ({ sc, subs: subjectsOf(sc.id).map((s) => ({ s, has: kindOfSubj(s, k) })) }));
+    const subjRow = ({ s, has }) => {
+      const name = esc(s.short || s.name), c = SERIES[s.id] || "var(--purple)";
+      if (!has) return `<div class="lib-sub off" style="--c:${c}"><span class="lib-sub-name">${name}</span><small>ยังไม่มี</small></div>`;
+      if (k !== "info") return `<a class="lib-sub go" style="--c:${c}" href="${has.href}"><span class="lib-sub-name">${name}</span><small>${has.stat}</small></a>`;
+      return `<details class="lib-sub" style="--c:${c}"><summary><span class="lib-sub-name">${name}</span><small>${has.stat}</small></summary>
+        <div class="lib-sub-body">${infoRows(s.id)}</div></details>`;
+    };
+    app.innerHTML = `
+      <p class="backlink"><a href="#/notes">← สรุปเนื้อหา</a></p>
+      <h1>${K.name}</h1>
+      <p class="lede">${K.desc} กดที่ชื่อโรงเรียนเพื่อดูวิชา</p>
+      <nav class="seg" aria-label="เลือกแบบการทวน">${Object.entries(KINDS).map(([id, v]) =>
+        `<a href="#/notes/${id}"${id === k ? ` class="on" aria-current="page"` : ""}><b>${v.name}</b></a>`).join("")}</nav>
+      ${groups.map(({ sc, subs }) => {
+        const n = subs.filter((x) => x.has).length;
+        return `<details class="lib-acc" name="lib-school">
+          <summary><span class="lib-acc-name">${esc(sc.name)}</span><span class="lib-acc-kinds">${n ? `มีแล้ว ${n} วิชา` : "ยังไม่มี"}</span></summary>
+          <div class="lib-subs">${subs.map(subjRow).join("")}</div>
+        </details>`;
+      }).join("")}
+    `;
+  }
+  // ลิงก์ตรงแบบเดิม #/notes/<วิชา> : รายการแผ่น Info ของวิชานั้น
+  function viewInfoList(sid) {
+    if (!SUBJECT_IDS.has(sid) || !notes(sid).length) return go("#/notes/info");
+    renderNav(sid);
+    const s = subjOf(sid), sc = schoolOf(s.school);
+    app.innerHTML = `
+      <p class="backlink"><a href="#/notes/info">← Info</a></p>
+      <p class="tu-src">${esc(sc ? sc.name : "")}</p>
+      <h1>Info ${esc(s.short || s.name)}</h1>
+      ${infoRows(sid)}
     `;
   }
 
   function viewNote(sid, id) {
     if (!SUBJECT_IDS.has(sid)) return go(`#/s/${defaultSubject()}`);
     renderNav(sid);
-    const n = notes(sid).find((x) => x.id === id);
+    const all = notes(sid), n = all.find((x) => x.id === id);
     if (!n) return go(`#/s/${sid}`);
-    const b = bank(sid);
+    const b = bank(sid), R = window.M1Review;
     const practise = b ? n.topics.filter((t) => b.questions.some((q) => q.topic === t)) : [];
+    // แผ่นถัดไป: เรียงตามความสำคัญ (pri) แล้วตามลำดับในไฟล์
+    const ordered = all.map((x, i) => ({ x, i })).sort((p, q) => ((p.x.pri || 9) - (q.x.pri || 9)) || (p.i - q.i)).map((o) => o.x);
+    const next = ordered[ordered.findIndex((x) => x.id === id) + 1];
+    const tp = n.topics[0];
     app.innerHTML = `
-      <p class="backlink"><a href="#/notes">← สรุปเนื้อหา</a><span class="crumb-sep" aria-hidden="true">/</span><a href="#/s/${sid}">${esc(b ? b.name : subjName(sid))}</a></p>
+      <p class="backlink"><a href="#/notes/info">← Info</a><span class="crumb-sep" aria-hidden="true">/</span><a href="#/notes/${sid}">${esc(b ? b.name : subjName(sid))}</a></p>
+      ${PRI_NAME[n.pri] ? `<p class="tu-src">${PRI_NAME[n.pri]}${tp ? ` · ${esc(tp)}` : ""}</p>` : ""}
       <h1>${esc(n.title)}</h1>
       <div class="sheet">${n.html}</div>
-      ${practise.length ? `<div class="actions" style="margin-top:20px">${practise.map((t) =>
-        `<a class="btn ghost" href="#/quiz/${sid}/topic/${enc(t)}">ฝึก ${esc(t)}</a>`).join("")}</div>` : ""}
+      <div class="actions" style="margin-top:20px">
+        ${R && tp && R.has(sid, "flash") ? `<a class="btn" href="#/review/${sid}/flash/${enc(tp)}">ทวน Flash card ${esc(tp)}</a>` : ""}
+        ${R && R.has(sid, "quiz") ? `<a class="btn ghost" href="#/review/${sid}/quiz">เล่น Quiz</a>` : ""}
+        ${next ? `<a class="btn ghost" href="#/notes/${sid}/${enc(next.id)}">แผ่นต่อไป: ${esc(next.title)}</a>` : ""}
+        ${practise.map((t) => `<a class="btn ghost" href="#/quiz/${sid}/topic/${enc(t)}">ฝึกข้อสอบ ${esc(t)}</a>`).join("")}
+      </div>
     `;
   }
 
@@ -911,16 +976,45 @@
       <a href="#/scores">ดูกราฟผลสอบ</a></p>`;
   }
 
-  function viewScores() {
+  // โหมดของหน้าผลสอบ: all = รวมสนามจริงกับในเว็บ, real = สนามจริง, web = ชุดที่ทำในเว็บ
+  const SCORE_MODES = [["all", "รวมทั้งหมด"], ["real", "สนามจริง"], ["web", "ในเว็บ"]];
+  let scoreMode = "all", scoreCtx = null;
+  const kindOf = (sid) => String(sid).split("-").pop();   // bd-soc → soc
+  function viewScores(mode) {
+    if (mode !== undefined) scoreMode = SCORE_MODES.some((m) => m[0] === mode) ? mode : "all";
+    const M = scoreMode;
     renderNav("scores");
     chartHides = [];
     const exams = allExams();
+    const web = store.history.filter((h) => subjOf(h.subject) && h.total > 0);
     const today = todayStr();
+    const realOf = (sc) => exams.filter((e) => !sc || e.school === sc);
+    const webOf = (sc) => web.filter((h) => !sc || subjOf(h.subject).school === sc);
 
-    // สนามที่มีผลสอบ เรียงตามครั้งล่าสุดก่อน
-    const bySchool = new Map();
-    exams.forEach((e) => { if (!bySchool.has(e.school)) bySchool.set(e.school, []); bySchool.get(e.school).push(e); });
-    const schools = [...bySchool.entries()].sort((x, y) => y[1][y[1].length - 1].date.localeCompare(x[1][x[1].length - 1].date));
+    // ค่าพลังเฉลี่ยรายวิชา: เฉลี่ยเปอร์เซ็นต์ของทุกครั้งที่อยู่ในโหมดนี้
+    const avgOf = (sc) => REAL_SUBJECTS.map((s) => {
+      const pts = [];
+      if (M !== "web") seriesOf(realOf(sc), s.id).forEach((pt) => pts.push(pt.p));
+      if (M !== "real") webOf(sc).filter((h) => kindOf(h.subject) === s.id).forEach((h) => pts.push((h.score / h.total) * 100));
+      return { s, n: pts.length, p: pts.length ? pts.reduce((t, v) => t + v, 0) / pts.length : null };
+    });
+    const countOf = (sc) => ({ real: M === "web" ? 0 : realOf(sc).length, web: M === "real" ? 0 : webOf(sc).length });
+    const countText = (c) => [c.real ? `สนามจริง ${c.real} ครั้ง` : "", c.web ? `ในเว็บ ${c.web} ครั้ง` : ""].filter(Boolean).join(" · ");
+    // โรงเรียนที่มีผลในโหมดนี้ เรียงตามรายชื่อสนาม
+    const schools = SCORE_SCHOOLS.map((x) => ({ id: x.id, name: scoreSchoolName(x.id), c: countOf(x.id) })).filter((x) => x.c.real + x.c.web);
+    const avgs = { "": avgOf("") };
+    schools.forEach((x) => { avgs[x.id] = avgOf(x.id); });
+    const total = countOf("");
+
+    const radarBlock = (id, name, c, open) => `
+      <details class="sc-acc" name="sc-avg"${open ? " open" : ""}>
+        <summary><span class="sc-acc-name">${esc(name)}</span><span class="sc-acc-meta">${countText(c)}</span></summary>
+        <div class="sc-acc-body">
+          <div class="radar" data-radar="${esc(id)}"></div>
+          <ul class="radar-vals">${avgs[id].map((a) => `<li><span class="sw" style="background:${SERIES[a.s.id]}"></span>${esc(a.s.name)}
+            <b>${a.p == null ? "–" : fmtPct(a.p)}</b><small>${a.n ? `${a.n} ครั้ง` : "ยังไม่มีผล"}</small></li>`).join("")}</ul>
+        </div>
+      </details>`;
 
     const cmpRows = (list) => REAL_SUBJECTS.filter((s) => seriesOf(list, s.id).length > 1).map((s) => {
       const ser = seriesOf(list, s.id);
@@ -941,46 +1035,72 @@
           return `<li><span class="sw" style="background:${SERIES[s.id]}"></span>${esc(s.name)} <b>${r.score}/${r.full}</b> (${fmtPct(pctOf(r))})${r.rank ? `, เปอร์เซ็นไทล์ ${r.rank}` : ""}${r.note ? `<small>${esc(r.note)}</small>` : ""}</li>`;
         }).join("")}</ul>
       </li>`).join("");
-
-    const schoolBlocks = schools.map(([sc, list]) => {
+    const realBlock = (sc, list) => {
       const subs = REAL_SUBJECTS.filter((s) => seriesOf(list, s.id).length);
       const cmp = cmpRows(list);
-      return `<section class="score-school">
-        <h2>${esc(scoreSchoolName(sc))} <small class="count">สอบ ${list.length} ครั้ง</small></h2>
+      return `<section class="sc-part real">
+        <h3 class="sc-part-h">ผลสอบสนามจริง <small class="count">${list.length} ครั้ง</small></h3>
         <figure class="chart-fig">
           <figcaption>คะแนนแต่ละวิชา (% ของคะแนนเต็ม)${list.length === 1 ? "<small>สอบสนามนี้ซ้ำแล้วจะเห็นเส้นพัฒนาการ</small>" : ""}</figcaption>
           <ul class="legend">${subs.map((s) => `<li><span class="sw" style="background:${SERIES[s.id]}"></span>${esc(s.name)}</li>`).join("")}</ul>
           <div class="chart" data-school="${esc(sc)}"></div>
           <div class="tip-box" hidden></div>
         </figure>
-        ${cmp ? `<h3>ครั้งแรกกับครั้งล่าสุด</h3><ul class="compare">${cmp}</ul>` : ""}
-        <h3>ประวัติการสอบสนามนี้</h3>
+        ${cmp ? `<h4>ครั้งแรกกับครั้งล่าสุด</h4><ul class="compare">${cmp}</ul>` : ""}
         <ul class="exams">${examRows(list)}</ul>
       </section>`;
-    }).join("");
+    };
+    const webRow = (h) => {
+      const d = new Date(h.t);
+      const when = isNaN(d) ? "" : `${d.toLocaleDateString("th-TH", { day: "numeric", month: "short" })} ${d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}`;
+      const sub = subjOf(h.subject);
+      const ans = answeredIn(h);
+      return `<li>
+        <span class="pr-what"><span class="sw" style="background:${SERIES[h.subject] || "#999"}"></span><b>${esc(sub.short || sub.name)}</b> ${esc(h.label || "")}</span>
+        <span class="pr-score"><b>${h.score}/${h.total}</b> (${Math.round((h.score / h.total) * 100)}%)</span>
+        <span class="pr-meta">${when}${h.secs ? ` · ใช้เวลา ${fmtTime(h.secs)}` : ""}${ans < h.total ? ` · ตอบ ${ans}/${h.total} ข้อ` : ""}</span>
+      </li>`;
+    };
+    const webBlock = (list) => {
+      const recent = list.slice().sort((x, y) => y.t - x.t);
+      return `<section class="sc-part web practice-school">
+        <h3 class="sc-part-h">ผลสอบในเว็บ <small class="count">${list.length} ครั้ง</small></h3>
+        <ul class="practice-list">${recent.slice(0, 10).map(webRow).join("")}</ul>
+        ${recent.length > 10 ? `<details><summary>ดูทั้งหมด ${recent.length} ครั้ง</summary><ul class="practice-list">${recent.slice(10).map(webRow).join("")}</ul></details>` : ""}
+      </section>`;
+    };
+    const recordBlock = (x) => `
+      <details class="sc-acc" name="sc-rec">
+        <summary><span class="sc-acc-name">${esc(x.name)}</span><span class="sc-acc-meta">${countText(x.c)}</span></summary>
+        <div class="sc-acc-body">
+          ${x.c.real ? realBlock(x.id, realOf(x.id)) : ""}
+          ${x.c.web ? webBlock(webOf(x.id)) : ""}
+        </div>
+      </details>`;
 
-    // ค่าเฉลี่ยรายวิชาจากผลสอบจริงทุกสนาม
-    const avg = REAL_SUBJECTS.map((s) => {
-      const ser = seriesOf(exams, s.id);
-      return { s, n: ser.length, p: ser.length ? ser.reduce((t, pt) => t + pt.p, 0) / ser.length : null };
-    });
-
+    const LEDE = {
+      all: "รวมผลสอบสนามจริงกับชุดที่ทำในเว็บ เทียบกันเป็นเปอร์เซ็นต์ เพราะคะแนนเต็มไม่เท่ากัน",
+      real: "เฉพาะผลสอบสนามจริง ที่กรอกจากใบรายงานผล",
+      web: "เฉพาะชุดข้อสอบที่ทำในเว็บนี้ จากแท็บคลังข้อสอบ"
+    };
+    const nAll = { all: exams.length + web.length, real: exams.length, web: web.length };
     app.innerHTML = `
       <h1>ผลสอบ</h1>
-      <p class="lede">ผลสอบจริงแยกตามสนาม เทียบกันเป็นเปอร์เซ็นต์ เพราะแต่ละวิชาคะแนนเต็มไม่เท่ากัน</p>
-      ${exams.length ? `
-      <figure class="chart-fig radar-fig">
-        <figcaption>ค่าพลังเฉลี่ยรายวิชา <small>เฉลี่ยจากผลสอบจริง ${exams.length} ครั้ง ทุกสนาม</small></figcaption>
-        <div class="radar" id="radar"></div>
-        <ul class="radar-vals">${avg.map((a) => `<li><span class="sw" style="background:${SERIES[a.s.id]}"></span>${esc(a.s.name)}
-          <b>${a.p == null ? "–" : fmtPct(a.p)}</b><small>${a.n ? `${a.n} ครั้ง` : "ยังไม่มีผล"}</small></li>`).join("")}</ul>
-      </figure>
+      <nav class="seg" aria-label="เลือกชนิดผลสอบ">${SCORE_MODES.map(([id, name]) =>
+        `<a href="#/scores${id === "all" ? "" : "/" + id}"${id === M ? ` class="on" aria-current="page"` : ""}><b>${name}</b><small>${nAll[id]} ครั้ง</small></a>`).join("")}</nav>
+      <p class="lede">${LEDE[M]}</p>
+      ${schools.length ? `
+      <h2>ค่าพลังเฉลี่ยรายวิชา</h2>
+      <p class="sc-hint">กดที่ชื่อโรงเรียนเพื่อดูค่าพลัง${M === "all" ? " (เฉลี่ยรวมสนามจริงกับในเว็บ)" : M === "real" ? " (เฉลี่ยจากสนามจริงเท่านั้น)" : " (เฉลี่ยจากในเว็บเท่านั้น)"}</p>
+      ${schools.map((x, i) => radarBlock(x.id, x.name, x.c, i === 0)).join("")}
+      ${schools.length > 1 ? radarBlock("", "รวมทุกโรงเรียน", total) : ""}
       <p class="weak-link"><a class="btn ghost" href="#/weak">ดูหัวข้อที่ควรฝึกก่อน ในแท็บ "ฝึกจุดอ่อน"</a></p>
-      ${schoolBlocks}` : `<p class="empty">ยังไม่มีผลสอบจริง กรอกผลสอบครั้งแรกด้านล่างได้เลย</p>`}
+      <h2>บันทึกผลสอบ</h2>
+      <p class="sc-hint">กดที่ชื่อโรงเรียนเพื่อดูผลสอบแต่ละครั้ง</p>
+      ${schools.map(recordBlock).join("")}` : `<p class="empty">${M === "web" ? "ยังไม่ได้ทำชุดข้อสอบในเว็บ" : "ยังไม่มีผลสอบ กรอกผลสอบสนามจริงครั้งแรกด้านล่างได้เลย"}</p>`}
 
-      ${practiceBlock()}
-
-      <h2>เพิ่มผลสอบจริง</h2>
+      ${M === "web" ? "" : `
+      <h2>เพิ่มผลสอบสนามจริง</h2>
       <p class="lede">เลือกสนามสอบ แล้วกรอกทีละวิชา ถ้าล็อกอินไว้จะซิงก์ไปทุกเครื่อง</p>
       <form class="score-form" novalidate>
         <label>สนามสอบ<select name="school">${SCORE_SCHOOLS.map((x) => `<option value="${x.id}"${x.id === defaultScoreSchool() ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
@@ -993,49 +1113,25 @@
         </div>
         <p class="form-msg" role="status"></p>
         <button class="btn" type="submit">บันทึกผลสอบ</button>
-      </form>
+      </form>`}
     `;
-    drawAllScoreCharts(exams, avg);
+    scoreCtx = { exams, avgs };
+    drawAllScoreCharts();
   }
 
-  // ผลการฝึกในเว็บ (ชุดที่ทำในเว็บนี้ ซิงก์ข้ามเครื่องผ่าน history) แยกตามโรงเรียน
-  function practiceBlock() {
-    const hs = store.history.filter((h) => subjOf(h.subject));
-    if (!hs.length) return `<h2>ผลการฝึกในเว็บ</h2><p class="empty">ยังไม่ได้ทำชุดฝึกในเว็บ</p>`;
-    const groups = SCHOOLS.map((sc) => ({ sc, list: hs.filter((h) => subjOf(h.subject).school === sc.id) })).filter((g) => g.list.length);
-    const row = (h) => {
-      const d = new Date(h.t);
-      const when = isNaN(d) ? "" : `${d.toLocaleDateString("th-TH", { day: "numeric", month: "short" })} ${d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}`;
-      const sub = subjOf(h.subject);
-      const pct = h.total ? Math.round((h.score / h.total) * 100) : 0;
-      const ans = answeredIn(h);
-      return `<li>
-        <span class="pr-what"><span class="sw" style="background:${SERIES[h.subject] || "#999"}"></span><b>${esc(sub.short || sub.name)}</b> ${esc(h.label || "")}</span>
-        <span class="pr-score"><b>${h.score}/${h.total}</b> (${pct}%)</span>
-        <span class="pr-meta">${when}${h.secs ? ` · ใช้เวลา ${fmtTime(h.secs)}` : ""}${ans < h.total ? ` · ตอบ ${ans}/${h.total} ข้อ` : ""}</span>
-      </li>`;
-    };
-    return `<h2>ผลการฝึกในเว็บ</h2>
-      <p class="lede">ชุดที่ทำในเว็บนี้ ล่าสุดอยู่บน (ถ้าล็อกอินบัญชีเดียวกัน จะเห็นของทุกเครื่อง)</p>
-      ${groups.map((g) => {
-        const recent = g.list.slice().sort((x, y) => y.t - x.t);
-        return `<section class="practice-school"><h3>${esc(g.sc.name)} <small class="count">ทำ ${g.list.length} ครั้ง</small></h3>
-          <ul class="practice-list">${recent.slice(0, 10).map(row).join("")}</ul>
-          ${recent.length > 10 ? `<details><summary>ดูทั้งหมด ${recent.length} ครั้ง</summary><ul class="practice-list">${recent.slice(10).map(row).join("")}</ul></details>` : ""}
-        </section>`;
-      }).join("")}`;
-  }
-
-  function drawAllScoreCharts(exams, avg) {
+  // วาดกราฟเฉพาะกล่องที่กางอยู่ (กล่องที่พับไว้ยังไม่มีความกว้างให้วัด)
+  function drawAllScoreCharts() {
     chartHides = [];
-    if (!exams) exams = allExams();
-    if (!avg) avg = REAL_SUBJECTS.map((s) => { const ser = seriesOf(exams, s.id); return { s, n: ser.length, p: ser.length ? ser.reduce((t, pt) => t + pt.p, 0) / ser.length : null }; });
-    drawRadar(document.getElementById("radar"), avg);
+    if (!scoreCtx) return;
+    const shown = (el) => { const d = el.closest("details"); return !d || d.open; };
+    app.querySelectorAll(".radar[data-radar]").forEach((host) => { if (shown(host) && scoreCtx.avgs[host.dataset.radar]) drawRadar(host, scoreCtx.avgs[host.dataset.radar]); });
     app.querySelectorAll(".chart[data-school]").forEach((host) => {
-      const list = exams.filter((e) => e.school === host.dataset.school);
+      if (!shown(host)) return;
+      const list = scoreCtx.exams.filter((e) => e.school === host.dataset.school);
       drawScoreChart(host, host.parentElement.querySelector(".tip-box"), list, REAL_SUBJECTS.filter((s) => seriesOf(list, s.id).length));
     });
   }
+  app.addEventListener("toggle", (e) => { if (e.target.classList && e.target.classList.contains("sc-acc") && e.target.open && app.contains(e.target)) drawAllScoreCharts(); }, true);
 
   // กราฟเรดาร์ 5 วิชา (ค่าพลังแบบตัวละครในเกม)
   function drawRadar(host, avg) {
@@ -1604,7 +1700,7 @@
     try { parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent); }
     catch { parts = []; }
     const [a, b, c, d, e] = parts;
-    const VIEWS = { s: "subject", school: "subject", bank: "subject", restart: "quiz", quiz: "quiz", result: "result", notes: "notes", scores: "scores", weak: "weak" };
+    const VIEWS = { s: "subject", school: "subject", bank: "subject", restart: "quiz", quiz: "quiz", result: "result", notes: "notes", scores: "scores", weak: "weak", tutor: "notes", review: "notes" };
     app.dataset.view = VIEWS[a] || "base";
     document.documentElement.dataset.view = app.dataset.view; // ให้ CSS ซ่อนแถบโรงเรียนบนมือถือตอนทำข้อสอบ
     try {
@@ -1614,9 +1710,20 @@
         else startQuiz(b, c, null, d);
       } else if (a === "restart") restart(b);
       else if (a === "result") viewResult();
-      else if (a === "notes") b ? viewNote(b, c) : viewLibrary();
-      else if (a === "scores") viewScores();
+      else if (a === "notes") !b ? viewLibrary() : hasOwn(KINDS, b) ? viewKind(b) : c ? viewNote(b, c) : viewInfoList(b);
+      else if (a === "review") {
+        // Flash card / Quiz ของชุดทวน อยู่ในไฟล์ review.js
+        renderNav(b);
+        if (!(window.M1Review && SUBJECT_IDS.has(b) && window.M1Review.view(app, parts.slice(1), { name: (sid) => { const x = subjOf(sid), sc = x && schoolOf(x.school); return `${sc ? sc.name + " · " : ""}${x ? x.short || x.name : sid}`; } }))) return go("#/notes");
+      }
+      else if (a === "scores") viewScores(b || "all");
       else if (a === "weak") viewWeak();
+      else if (a === "tutor") {
+        // แท็บติวคณิตอยู่ในไฟล์ tutor.js (โหลดไม่ขึ้นก็ไม่ให้ทั้งเว็บพัง)
+        renderNav("tutor");
+        if (window.M1Tutor) window.M1Tutor.view(app, parts.slice(1), { go });
+        else app.innerHTML = `<h1>ติวเข้มคณิต</h1><p class="lede">โหลดหน้านี้ไม่สำเร็จ ลองโหลดหน้าใหม่อีกครั้ง</p><div class="actions"><button type="button" class="btn" data-act="reload">โหลดหน้าใหม่</button></div>`;
+      }
       else if (a === "bank") viewBank();
       else if (a === "school") viewSchool(b);
       else if (a === "s") viewHome(b || defaultSubject());

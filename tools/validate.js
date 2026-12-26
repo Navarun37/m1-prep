@@ -25,7 +25,7 @@ for (const f of onDisk) {
     vm.runInContext(fs.readFileSync(path.join(dir, f), "utf8"), ctx, { filename: f });
     const extra = Object.keys(ctx).filter((k) => k !== "window");
     if (extra.length) warn(`${f}: สร้างตัวแปร global เพิ่ม (${extra.join(", ")}) — ห่อด้วย window.BANK / window.NOTES เท่านั้น`);
-    const wkeys = Object.keys(ctx.window).filter((k) => !["BANK", "NOTES", "SCORES"].includes(k));
+    const wkeys = Object.keys(ctx.window).filter((k) => !["BANK", "NOTES", "SCORES", "TUTOR", "REVIEW"].includes(k));
     if (wkeys.length) warn(`${f}: แตะ window.${wkeys.join(", window.")} — ควรใช้แค่ window.BANK / window.NOTES / window.SCORES`);
   } catch (e) { err(`${f}: โหลดไม่ได้ — ${e.message} (ไฟล์ต้องขึ้นต้นด้วย window.BANK = window.BANK || {}; หรือ window.NOTES = window.NOTES || {};)`); }
 }
@@ -36,6 +36,8 @@ for (const f of [...listed.filter((f) => onDisk.includes(f)), ...onDisk.filter((
   try { vm.runInContext(fs.readFileSync(path.join(dir, f), "utf8"), ctx, { filename: f }); } catch { /* รายงานแล้วข้างบน */ }
 }
 const BANK = ctx.window.BANK || {}, NOTES = ctx.window.NOTES || {};
+const TUTOR = ctx.window.TUTOR || {};
+const REVIEW = ctx.window.REVIEW || {};
 
 // ---------- ตรวจ HTML ที่ฝังในโจทย์/ตัวเลือก/เฉลย/สรุป ----------
 const VOID = new Set(["br", "img", "hr", "col", "wbr", "source"]);
@@ -169,6 +171,102 @@ for (const [sid, list] of Object.entries(NOTES)) {
 }
 
 console.log(errors ? `\nพบปัญหา ${errors} จุด${warnings ? `, ข้อควรดู ${warnings} จุด` : ""}` : `\nผ่านทั้งหมด${warnings ? ` (ข้อควรดู ${warnings} จุด)` : ""}`);
+
+// ---------- ติวคณิต (data/tutor-*.js → window.TUTOR) ----------
+{
+  const before = errors;
+  const KINDS = ["ask", "given", "plan", "calc"];
+  const types = Array.isArray(TUTOR.types) ? TUTOR.types : [], probs = Array.isArray(TUTOR.problems) ? TUTOR.problems : [], forms = Array.isArray(TUTOR.formulas) ? TUTOR.formulas : [];
+  const tids = new Set(), pids = new Set(), fids = new Set();
+  const noSvgIn = (at, html) => { if (typeof html === "string" && /<svg\b/i.test(html)) warn(`${at}: มี <svg> ปนอยู่ ควรย้ายไปไว้ใน fig`); };
+  types.forEach((t, i) => {
+    const at = `tutor type[${i}] ${(t && t.id) || "?"}`;
+    if (!t || !t.id || !t.name) { err(`${at}: ต้องมี id name`); return; }
+    if (tids.has(t.id)) err(`${at}: id ซ้ำ`); tids.add(t.id);
+    if (!Array.isArray(t.signal) || t.signal.length < 2) err(`${at}: signal ต้องมีอย่างน้อย 2 คำ`);
+    if (!Array.isArray(t.method) || t.method.length < 2) err(`${at}: method ต้องมีอย่างน้อย 2 ขั้น`);
+    ["idea", "fig", "trap"].forEach((k) => checkHtml(`${at} ${k}`, t[k]));
+    (t.method || []).forEach((m, j) => checkHtml(`${at} method[${j}]`, m));
+    for (const [sid, list] of Object.entries(t.topics || {})) {
+      const b = BANK[sid];
+      if (!b) { err(`${at}: topics อ้างคลัง ${sid} ที่ไม่มี`); continue; }
+      (list || []).forEach((tp) => { if (!b.questions.some((q) => q.topic === tp)) err(`${at}: topic "${tp}" ไม่มีในคลัง ${sid}`); });
+    }
+  });
+  probs.forEach((p, i) => {
+    const at = `tutor problem[${i}] ${(p && p.id) || "?"}`;
+    if (!p || !p.id || !p.q || !Array.isArray(p.steps)) { err(`${at}: ต้องมี id q steps`); return; }
+    if (pids.has(p.id)) err(`${at}: id ซ้ำ`); pids.add(p.id);
+    if (!/^[\w-]+$/.test(p.id)) err(`${at}: id ใช้ได้แค่ a-z 0-9 - _ (ใช้ใน URL)`);
+    if (!tids.has(p.type)) err(`${at}: type "${p.type}" ไม่มีใน types`);
+    if (!p.title) err(`${at}: ไม่มี title`);
+    if (!p.answer) err(`${at}: ไม่มี answer`);
+    if (!Array.isArray(p.recap) || p.recap.length < 2) err(`${at}: recap ต้องมีอย่างน้อย 2 บรรทัด`);
+    if (!(Number.isInteger(p.level) && p.level >= 1 && p.level <= 3)) err(`${at}: level ต้องเป็น 1–3`);
+    if (p.steps.length < 3 || p.steps.length > 5) err(`${at}: ต้องมี 3–5 ขั้น (มี ${p.steps.length})`);
+    if (p.ref) {
+      const b = BANK[p.ref.sid];
+      if (!b || !b.questions.some((q) => q.id === p.ref.qid)) err(`${at}: ref ${p.ref.sid}/${p.ref.qid} ไม่มีในคลัง`);
+    }
+    ["q", "fig", "trap", "answer"].forEach((k) => checkHtml(`${at} ${k}`, p[k]));
+    noSvgIn(`${at} q`, p.q);
+    (p.recap || []).forEach((r, j) => checkHtml(`${at} recap[${j}]`, r));
+    p.steps.forEach((st, j) => {
+      const sat = `${at} step[${j}]`;
+      if (!st || !KINDS.includes(st.kind)) { err(`${sat}: kind ต้องเป็น ${KINDS.join("/")}`); return; }
+      if (!st.prompt) err(`${sat}: ไม่มี prompt`);
+      if (!Array.isArray(st.choices) || st.choices.length < 3 || st.choices.length > 4) { err(`${sat}: choices ต้องมี 3–4 ตัว`); return; }
+      if (!(Number.isInteger(st.answer) && st.answer >= 1 && st.answer <= st.choices.length)) err(`${sat}: answer อยู่นอกช่วง`);
+      if (new Set(st.choices.map((c) => String(c).replace(/\s+/g, " ").trim())).size !== st.choices.length) err(`${sat}: ตัวเลือกซ้ำกัน`);
+      if (!Array.isArray(st.hints) || st.hints.length !== 2) err(`${sat}: hints ต้องมี 2 ข้อ`);
+      if (!st.explain) err(`${sat}: ไม่มี explain`);
+      ["prompt", "explain", "fig"].forEach((k) => checkHtml(`${sat} ${k}`, st[k]));
+      st.choices.forEach((c, k) => checkHtml(`${sat} choice ${k + 1}`, c, { inChoice: true }));
+      (st.hints || []).forEach((h, k) => checkHtml(`${sat} hint ${k + 1}`, h));
+    });
+    if (p.steps.length && p.steps[0].kind !== "ask") warn(`${at}: ขั้นแรกควรเป็น ask`);
+    if (p.steps.length && p.steps[p.steps.length - 1].kind !== "calc") warn(`${at}: ขั้นสุดท้ายควรเป็น calc`);
+  });
+  tids.forEach((id) => { if (!probs.some((p) => p && p.type === id)) warn(`tutor type ${id}: ยังไม่มีโจทย์`); });
+  forms.forEach((f, i) => {
+    const at = `tutor formula[${i}] ${(f && f.id) || "?"}`;
+    if (!f || !f.id || !f.name || !f.formula || !f.group) { err(`${at}: ต้องมี id group name formula`); return; }
+    if (fids.has(f.id)) err(`${at}: id ซ้ำ`); fids.add(f.id);
+    if (!f.fig) warn(`${at}: ไม่มีรูป`);
+    if (f.type && tids.size && !tids.has(f.type)) err(`${at}: type "${f.type}" ไม่มีใน types`);
+    ["formula", "fig", "why", "whyFig", "example", "trap"].forEach((k) => checkHtml(`${at} ${k}`, f[k]));
+  });
+  if (types.length || probs.length || forms.length)
+    console.log(`ติวคณิต: ${types.length} แบบ, ${probs.length} โจทย์, ${forms.length} สูตร ${errors === before ? "ผ่าน" : `พบปัญหา ${errors - before} จุด`}`);
+}
+
+// ---------- ชุดทวน Flash card / Quiz (data/*-rev-*.js → window.REVIEW) ----------
+for (const [sid, set] of Object.entries(REVIEW)) {
+  const before = errors, b = BANK[sid], noteIds = new Set((NOTES[sid] || []).map((n) => n && n.id));
+  if (!SUBJECTS.includes(sid)) err(`REVIEW.${sid}: ไม่ใช่วิชาที่เว็บรู้จัก`);
+  const rid = new Set();
+  for (const kind of ["flash", "quiz"]) {
+    const list = Array.isArray(set && set[kind]) ? set[kind] : [];
+    const want = kind === "flash" ? [3, 4] : [4, 4];
+    const dist = [0, 0, 0, 0];
+    list.forEach((x, i) => {
+      const at = `review ${sid}/${kind}[${i}] ${(x && x.id) || "?"}`;
+      if (!x || !x.id || !x.q || !Array.isArray(x.choices)) { err(`${at}: ต้องมี id q choices`); return; }
+      if (rid.has(x.id)) err(`${at}: id ซ้ำ`); rid.add(x.id);
+      if (x.choices.length < want[0] || x.choices.length > want[1]) err(`${at}: ${kind} ต้องมี ${want[0] === want[1] ? want[0] : want.join("–")} ตัวเลือก (มี ${x.choices.length})`);
+      if (!(Number.isInteger(x.answer) && x.answer >= 1 && x.answer <= x.choices.length)) err(`${at}: answer อยู่นอกช่วง`); else dist[x.answer - 1]++;
+      if (new Set(x.choices.map((c) => String(c).replace(/\s+/g, " ").trim())).size !== x.choices.length) err(`${at}: ตัวเลือกซ้ำกัน`);
+      if (!x.why) err(`${at}: ไม่มี why`);
+      if (b && x.topic && !b.questions.some((q) => q.topic === x.topic)) err(`${at}: topic "${x.topic}" ไม่มีในคลัง ${sid}`);
+      if (x.note && !noteIds.has(x.note)) err(`${at}: note "${x.note}" ไม่มีใน NOTES.${sid}`);
+      if (/[—→]/.test(JSON.stringify(x))) warn(`${at}: มีขีดยาวหรือลูกศร`);
+      checkHtml(`${at} q`, x.q); checkHtml(`${at} why`, x.why);
+      x.choices.forEach((c, k) => checkHtml(`${at} choice ${k + 1}`, c, { inChoice: true }));
+    });
+    if (list.length) console.log(`ชุดทวน ${sid}/${kind}: ${list.length} ข้อ, เฉลยข้อ 1–4 = ${dist.join("/")}`);
+  }
+  if (errors !== before) console.log(`ชุดทวน ${sid}: พบปัญหา ${errors - before} จุด`);
+}
 
 // ---------- ผลสอบจริง (data/scores.js) ----------
 {
